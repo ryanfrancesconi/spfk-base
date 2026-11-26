@@ -21,6 +21,11 @@ public struct CropEdit: Sendable, Hashable {
     /// Degrees. Positive turns the picture clockwise as displayed.
     public var straighten: Double
 
+    /// Degrees of perspective correction, before the turn. Positive `vertical` narrows the top, as
+    /// Photos' Vertical does; positive `horizontal` narrows the left. See ``perspective(imageWidth:imageHeight:)``.
+    public var vertical: Double
+    public var horizontal: Double
+
     /// The constraint the user chose. Not geometry: ``isIdentity`` ignores it.
     public var aspect: CropAspect
 
@@ -35,6 +40,8 @@ public struct CropEdit: Sendable, Hashable {
         width: Double = 1,
         height: Double = 1,
         straighten: Double = 0,
+        vertical: Double = 0,
+        horizontal: Double = 0,
         aspect: CropAspect = .freeform,
         customWidth: Double = 0,
         customHeight: Double = 0
@@ -44,6 +51,8 @@ public struct CropEdit: Sendable, Hashable {
         self.width = Self.sanitize(width, default: 1, in: Self.sizeRange)
         self.height = Self.sanitize(height, default: 1, in: Self.sizeRange)
         self.straighten = Self.sanitize(straighten, default: 0, in: Self.straightenRange)
+        self.vertical = Self.sanitize(vertical, default: 0, in: Self.perspectiveRange)
+        self.horizontal = Self.sanitize(horizontal, default: 0, in: Self.perspectiveRange)
         self.aspect = aspect
         self.customWidth = Self.sanitize(customWidth, default: 0, in: Self.customRange)
         self.customHeight = Self.sanitize(customHeight, default: 0, in: Self.customRange)
@@ -52,6 +61,7 @@ public struct CropEdit: Sendable, Hashable {
     public static let centerRange: ClosedRange<Double> = -0.5 ... 0.5
     public static let sizeRange: ClosedRange<Double> = 0.01 ... 1
     public static let straightenRange: ClosedRange<Double> = -45 ... 45
+    public static let perspectiveRange: ClosedRange<Double> = -30 ... 30
     public static let customRange: ClosedRange<Double> = 0 ... 10000
 
     /// Width over height as shown, when both custom sides are set.
@@ -59,20 +69,24 @@ public struct CropEdit: Sendable, Hashable {
         customWidth > 0 && customHeight > 0 ? customWidth / customHeight : nil
     }
 
-    /// The whole picture, unturned.
+    /// The whole picture, unturned and uncorrected.
     public var isIdentity: Bool {
-        width == 1 && height == 1 && centerX == 0 && centerY == 0 && straighten == 0
+        width == 1 && height == 1 && centerX == 0 && centerY == 0 && straighten == 0 && !hasPerspective
+    }
+
+    public var hasPerspective: Bool {
+        vertical != 0 || horizontal != 0
     }
 
     /// This value with each field clamped, as the initializer clamps it.
     public var sanitized: Self {
         Self(
             centerX: centerX, centerY: centerY, width: width, height: height, straighten: straighten,
-            aspect: aspect, customWidth: customWidth, customHeight: customHeight
+            vertical: vertical, horizontal: horizontal, aspect: aspect, customWidth: customWidth, customHeight: customHeight
         )
     }
 
-    private static func sanitize(_ value: Double, default fallback: Double, in range: ClosedRange<Double>) -> Double {
+    static func sanitize(_ value: Double, default fallback: Double, in range: ClosedRange<Double>) -> Double {
         guard value.isFinite else { return fallback }
         return min(max(value, range.lowerBound), range.upperBound)
     }
@@ -101,9 +115,12 @@ public struct CropEdit: Sendable, Hashable {
     }
 
     /// The picture turns clockwise, so the frame turns counterclockwise over it.
-    private func cornerOffsets(imageWidth: Int, imageHeight: Int) -> [SIMD2<Double>] {
-        let halfWidth = width * Double(imageWidth) / 2
-        let halfHeight = height * Double(imageHeight) / 2
+    func cornerOffsets(imageWidth: Int, imageHeight: Int) -> [SIMD2<Double>] {
+        Self.turnedOffsets(halfWidth: width * Double(imageWidth) / 2, halfHeight: height * Double(imageHeight) / 2, straighten: straighten)
+    }
+
+    /// A rectangle's corner offsets from its center, turned by `straighten`, as ``corners(imageWidth:imageHeight:)`` orders them.
+    static func turnedOffsets(halfWidth: Double, halfHeight: Double, straighten: Double) -> [SIMD2<Double>] {
         let radians = straighten * .pi / 180
         let c = cos(radians)
         let s = sin(radians)
@@ -116,6 +133,8 @@ public struct CropEdit: Sendable, Hashable {
     /// This crop shrunk about its own center so its corners lie inside the image. One crop already
     /// inside is returned unchanged.
     public func contained(imageWidth: Int, imageHeight: Int) -> CropEdit {
+        guard !hasPerspective else { return containedInPictureQuad(imageWidth: imageWidth, imageHeight: imageHeight) }
+
         let center = pixelCenter(imageWidth: imageWidth, imageHeight: imageHeight)
         let limits = SIMD2(Double(imageWidth), Double(imageHeight))
         var scale = 1.0
@@ -135,14 +154,26 @@ public struct CropEdit: Sendable, Hashable {
         return result.sanitized
     }
 
-    /// The largest centered rectangle of pixel aspect `aspect` (width over height) inside the image
-    /// turned by `straighten` degrees.
-    public static func largestCentered(aspect: Double, imageWidth: Int, imageHeight: Int, straighten: Double = 0) -> CropEdit {
+    /// The largest rectangle of pixel aspect `aspect` (width over height) centered on the picture,
+    /// inside the image turned by `straighten` degrees and corrected by `vertical` and `horizontal`.
+    public static func largestCentered(
+        aspect: Double,
+        imageWidth: Int,
+        imageHeight: Int,
+        straighten: Double = 0,
+        vertical: Double = 0,
+        horizontal: Double = 0
+    ) -> CropEdit {
         let straighten = sanitize(straighten, default: 0, in: straightenRange)
         let width = Double(imageWidth)
         let height = Double(imageHeight)
+        let corrected = CropEdit(straighten: straighten, vertical: vertical, horizontal: horizontal)
 
-        guard aspect.isFinite, aspect > 0, width > 0, height > 0 else { return CropEdit(straighten: straighten) }
+        guard aspect.isFinite, aspect > 0, width > 0, height > 0 else { return corrected }
+
+        if corrected.hasPerspective {
+            return corrected.largestCenteredInPictureQuad(aspect: aspect, imageWidth: imageWidth, imageHeight: imageHeight)
+        }
 
         let radians = straighten * .pi / 180
         let c = abs(cos(radians))
@@ -163,6 +194,8 @@ public struct CropEdit: Sendable, Hashable {
         displayedHeight: Int,
         pendingOrientation: OrientationEdit = .up,
         straighten: Double = 0,
+        vertical: Double = 0,
+        horizontal: Double = 0,
         swapped: Bool = false
     ) -> CropEdit {
         var ratio: Double
@@ -181,7 +214,10 @@ public struct CropEdit: Sendable, Hashable {
             ratio = 1 / ratio
         }
 
-        var result = largestCentered(aspect: ratio, imageWidth: displayedWidth, imageHeight: displayedHeight, straighten: straighten)
+        var result = largestCentered(
+            aspect: ratio, imageWidth: displayedWidth, imageHeight: displayedHeight,
+            straighten: straighten, vertical: vertical, horizontal: horizontal
+        )
         result.aspect = aspect
         return result
     }
@@ -220,10 +256,11 @@ public enum CropAspect: String, Codable, Sendable, CaseIterable {
 
 extension CropEdit: Codable {
     private enum CodingKeys: String, CodingKey {
-        case centerX, centerY, width, height, straighten, aspect, customWidth, customHeight
+        case centerX, centerY, width, height, straighten, vertical, horizontal, aspect, customWidth, customHeight
     }
 
-    /// A missing custom side reads as unset, so data written before it existed still reads.
+    /// A missing custom side or perspective angle reads as unset, so data written before it existed
+    /// still reads.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
 
@@ -233,6 +270,8 @@ extension CropEdit: Codable {
             width: try c.decode(Double.self, forKey: .width),
             height: try c.decode(Double.self, forKey: .height),
             straighten: try c.decode(Double.self, forKey: .straighten),
+            vertical: try c.decodeIfPresent(Double.self, forKey: .vertical) ?? 0,
+            horizontal: try c.decodeIfPresent(Double.self, forKey: .horizontal) ?? 0,
             aspect: try c.decode(CropAspect.self, forKey: .aspect),
             customWidth: try c.decodeIfPresent(Double.self, forKey: .customWidth) ?? 0,
             customHeight: try c.decodeIfPresent(Double.self, forKey: .customHeight) ?? 0

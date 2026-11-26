@@ -46,6 +46,25 @@ extension CropEdit {
         return contained(at: high)
     }
 
+    /// This crop corrected by `shownVertical` and `shownHorizontal` degrees as shown under
+    /// `orientation`, shrunk about its center only as far as it must be to stay inside the corrected
+    /// picture. Call it on the crop a gesture began with, as ``straightened(to:orientation:imageWidth:imageHeight:)``.
+    public func perspective(
+        toShownVertical shownVertical: Double,
+        horizontal shownHorizontal: Double,
+        orientation: OrientationEdit,
+        imageWidth: Int,
+        imageHeight: Int
+    ) -> CropEdit {
+        let shown = CropEdit(vertical: shownVertical, horizontal: shownHorizontal)
+        let angles = shown.perspectiveAngles(carriedBy: orientation.displayedUnitPoint(forShown:))
+
+        var corrected = self
+        corrected.vertical = angles.vertical
+        corrected.horizontal = angles.horizontal
+        return corrected.sanitized.contained(imageWidth: imageWidth, imageHeight: imageHeight)
+    }
+
     /// The crop `aspect` gives: the largest centered one of its ratio at this straighten, as shown under
     /// `orientation`, or the inverse ratio when `swapped`. `.custom` uses ``customRatio`` as shown and,
     /// like `.freeform`, keeps this frame when there is no ratio to hold.
@@ -73,7 +92,9 @@ extension CropEdit {
                 aspect: orientation.swapsDimensions ? 1 / ratio : ratio,
                 imageWidth: displayedWidth,
                 imageHeight: displayedHeight,
-                straighten: straighten
+                straighten: straighten,
+                vertical: vertical,
+                horizontal: horizontal
             )
 
         default:
@@ -83,6 +104,8 @@ extension CropEdit {
                 displayedHeight: displayedHeight,
                 pendingOrientation: orientation,
                 straighten: straighten,
+                vertical: vertical,
+                horizontal: horizontal,
                 swapped: swapped
             )
         }

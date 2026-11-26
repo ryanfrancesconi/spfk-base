@@ -85,3 +85,84 @@ struct CropCanvasTests {
         return true
     }
 }
+
+// MARK: - Perspective
+
+extension CropCanvasTests {
+    static let corrections: [(Double, Double)] = [(10, 0), (0, -8), (10, -8), (-25, 20)]
+
+    static func perspectiveCrops() -> [CropEdit] {
+        corrections.flatMap { vertical, horizontal in
+            [0.0, 7, -20].flatMap { straighten in
+                [
+                    CropEdit(width: 0.6, height: 0.5, straighten: straighten, vertical: vertical, horizontal: horizontal),
+                    CropEdit(centerX: 0.08, centerY: -0.06, width: 0.4, height: 0.35, straighten: straighten, vertical: vertical, horizontal: horizontal),
+                ].map { $0.contained(imageWidth: width, imageHeight: height) }
+            }
+        }
+    }
+
+    /// A displayed pixel as shown under `orientation`.
+    private func shownPoint(_ point: SIMD2<Double>, orientation: OrientationEdit, shownSize: SIMD2<Double>) -> SIMD2<Double> {
+        let displayed = SIMD2(Double(Self.width), Double(Self.height))
+        return orientation.shownUnitPoint(forDisplayed: point / displayed) * shownSize
+    }
+
+    /// The shown correction is the displayed one carried through the pending orientation.
+    @Test(arguments: OrientationEdit.allCases)
+    func theShownCorrectionIsTheDisplayedOneOriented(orientation: OrientationEdit) {
+        for (vertical, horizontal) in Self.corrections {
+            let crop = CropEdit(vertical: vertical, horizontal: horizontal)
+            let canvas = CropCanvas(crop: crop, imageWidth: Self.width, imageHeight: Self.height, orientation: orientation)
+            let displayedMap = crop.perspective(imageWidth: Self.width, imageHeight: Self.height)
+
+            for point in [SIMD2(0.0, 0), SIMD2(3000, 0), SIMD2(1200, 1700), SIMD2(3000, 2000)] {
+                let expected = shownPoint(displayedMap.apply(point), orientation: orientation, shownSize: canvas.shownSize)
+                let actual = canvas.shownPerspective.apply(shownPoint(point, orientation: orientation, shownSize: canvas.shownSize))
+                #expect(((expected - actual) * (expected - actual)).sum().squareRoot() < 1e-6, "\(orientation) V\(vertical) H\(horizontal)")
+            }
+        }
+    }
+
+    /// Worked by hand: a turn carries the narrowed edge to another side, and a mirror swaps left and right.
+    @Test(arguments: OrientationEdit.allCases)
+    func theShownAnglesFollowTheOrientation(orientation: OrientationEdit) {
+        let crop = CropEdit(vertical: 10, horizontal: -8)
+        let canvas = CropCanvas(crop: crop, imageWidth: Self.width, imageHeight: Self.height, orientation: orientation)
+        let expected: (Double, Double) = switch orientation {
+        case .up: (10, -8)
+        case .upMirrored: (10, 8)
+        case .down: (-10, 8)
+        case .downMirrored: (-10, -8)
+        case .right: (-8, -10)
+        case .left: (8, 10)
+        case .rightMirrored: (8, -10)
+        case .leftMirrored: (-8, 10)
+        }
+
+        #expect(canvas.shownVertical == expected.0 && canvas.shownHorizontal == expected.1, "\(orientation): \(canvas.shownVertical), \(canvas.shownHorizontal)")
+    }
+
+    @Test(arguments: OrientationEdit.allCases)
+    func aFrameWithPerspectiveMapsBackAndLiesInsideThePicture(orientation: OrientationEdit) {
+        for crop in Self.perspectiveCrops() {
+            let canvas = CropCanvas(crop: crop, imageWidth: Self.width, imageHeight: Self.height, orientation: orientation)
+            let back = canvas.crop(frameCenter: canvas.frameCenter, frameSize: canvas.frameSize, base: crop)
+
+            #expect(isClose(back.centerX, crop.centerX) && isClose(back.centerY, crop.centerY), "\(orientation) \(crop)")
+            #expect(isClose(back.width, crop.width) && isClose(back.height, crop.height), "\(orientation) \(crop)")
+            #expect(back.vertical == crop.vertical && back.horizontal == crop.horizontal)
+
+            let half = canvas.frameSize / 2
+            let corners = [SIMD2(-half.x, -half.y), SIMD2(half.x, -half.y), half, SIMD2(-half.x, half.y)].map { canvas.frameCenter + $0 }
+            for corner in corners {
+                #expect(Self.isInside(corner, polygon: canvas.pictureCorners), "\(orientation) \(crop)")
+            }
+
+            let box = canvas.boundingSize
+            for corner in canvas.pictureCorners {
+                #expect(corner.x >= -1e-6 && corner.y >= -1e-6 && corner.x <= box.x + 1e-6 && corner.y <= box.y + 1e-6)
+            }
+        }
+    }
+}

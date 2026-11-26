@@ -3,9 +3,11 @@
 import Foundation
 
 /// A picture as an interactive crop shows it: the upright picture under its pending orientation,
-/// turned by its straighten, with the kept rectangle axis-aligned over it.
+/// corrected by its perspective and turned by its straighten, with the kept rectangle axis-aligned
+/// over it.
 ///
-/// In shown pixels, y down, with the origin at the top left of the turned picture's bounding box.
+/// In shown pixels, y down, with the origin at the top left of the turned picture's bounding box. With
+/// perspective the box is the smallest one centered on the picture's center.
 public struct CropCanvas: Sendable, Equatable {
     public let crop: CropEdit
     /// The displayed size: the upright decode, before ``orientation``.
@@ -32,17 +34,53 @@ public struct CropCanvas: Sendable, Equatable {
         orientation.isMirrored ? -crop.straighten : crop.straighten
     }
 
+    /// The perspective angles as shown, which a slider reads.
+    public var shownVertical: Double { shownAngles.vertical }
+    public var shownHorizontal: Double { shownAngles.horizontal }
+
+    private var shownAngles: (vertical: Double, horizontal: Double) {
+        crop.perspectiveAngles(carriedBy: orientation.shownUnitPoint(forDisplayed:))
+    }
+
+    /// The correction in the shown picture's pixels, y down, before the turn.
+    public var shownPerspective: Homography {
+        let swaps = orientation.swapsDimensions
+        return CropEdit(vertical: shownVertical, horizontal: shownHorizontal).perspective(
+            imageWidth: swaps ? imageHeight : imageWidth,
+            imageHeight: swaps ? imageWidth : imageHeight
+        )
+    }
+
     /// The turned picture's bounding box.
     public var boundingSize: SIMD2<Double> {
         let size = shownSize
         let (c, s) = cosSin
-        return SIMD2(size.x * abs(c) + size.y * abs(s), size.x * abs(s) + size.y * abs(c))
+
+        guard crop.hasPerspective else {
+            return SIMD2(size.x * abs(c) + size.y * abs(s), size.x * abs(s) + size.y * abs(c))
+        }
+
+        var half = SIMD2<Double>(0, 0)
+        for corner in correctedCorners {
+            let v = corner - size / 2
+            half = pointwiseMax(half, SIMD2(abs(c * v.x - s * v.y), abs(s * v.x + c * v.y)))
+        }
+        return half * 2
     }
 
     /// The turned picture's corners: its top left, top right, bottom right and bottom left as shown.
     public var pictureCorners: [SIMD2<Double>] {
+        correctedCorners.map(turned)
+    }
+
+    /// The shown picture's corners under ``shownPerspective``.
+    private var correctedCorners: [SIMD2<Double>] {
         let size = shownSize
-        return [SIMD2(0, 0), SIMD2(size.x, 0), size, SIMD2(0, size.y)].map(turned)
+        let corners = [SIMD2(0, 0), SIMD2(size.x, 0), size, SIMD2(0, size.y)]
+        guard crop.hasPerspective else { return corners }
+
+        let map = shownPerspective
+        return corners.map(map.apply)
     }
 
     /// The kept rectangle's size, axis-aligned in the canvas. Unrounded, so it maps back exactly.
@@ -57,7 +95,7 @@ public struct CropCanvas: Sendable, Equatable {
         return turned(orientation.shownUnitPoint(forDisplayed: displayed) * shownSize)
     }
 
-    /// A frame in canvas pixels as a crop, keeping `base`'s straighten, aspect and custom ratio.
+    /// A frame in canvas pixels as a crop, keeping `base`'s straighten, perspective, aspect and custom ratio.
     public func crop(frameCenter: SIMD2<Double>, frameSize: SIMD2<Double>, base: CropEdit) -> CropEdit {
         let size = shownSize
         guard size.x > 0, size.y > 0 else { return base }
@@ -72,6 +110,8 @@ public struct CropCanvas: Sendable, Equatable {
             width: displayedSize.x / Double(imageWidth),
             height: displayedSize.y / Double(imageHeight),
             straighten: base.straighten,
+            vertical: base.vertical,
+            horizontal: base.horizontal,
             aspect: base.aspect,
             customWidth: base.customWidth,
             customHeight: base.customHeight

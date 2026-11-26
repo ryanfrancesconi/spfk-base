@@ -10,6 +10,7 @@ extension CropEdit {
         guard !tag.isIdentity else { return self }
 
         let center = tag.displayedUnitPoint(forShown: SIMD2(0.5 + centerX, 0.5 + centerY))
+        let angles = perspectiveAngles(carriedBy: tag.displayedUnitPoint(forShown:))
         let swaps = tag.swapsDimensions
 
         return CropEdit(
@@ -18,6 +19,8 @@ extension CropEdit {
             width: swaps ? height : width,
             height: swaps ? width : height,
             straighten: tag.isMirrored ? -straighten : straighten,
+            vertical: angles.vertical,
+            horizontal: angles.horizontal,
             aspect: aspect,
             customWidth: customWidth,
             customHeight: customHeight
@@ -31,6 +34,7 @@ extension CropEdit {
         guard !tag.isIdentity else { return self }
 
         let center = tag.shownUnitPoint(forDisplayed: SIMD2(0.5 + centerX, 0.5 + centerY))
+        let angles = perspectiveAngles(carriedBy: tag.shownUnitPoint(forDisplayed:))
         let swaps = tag.swapsDimensions
 
         return CropEdit(
@@ -39,6 +43,8 @@ extension CropEdit {
             width: swaps ? height : width,
             height: swaps ? width : height,
             straighten: tag.isMirrored ? -straighten : straighten,
+            vertical: angles.vertical,
+            horizontal: angles.horizontal,
             aspect: aspect,
             customWidth: customWidth,
             customHeight: customHeight

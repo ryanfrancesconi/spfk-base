@@ -26,7 +26,10 @@ public struct CameraRawCrop: Sendable, Hashable, Codable {
 
     /// `crop`, drawn on the displayed picture of a `storedWidth × storedHeight` file tagged
     /// `fileOrientation`. A crop reaching outside the picture is written as the part it keeps.
+    /// `crs:Crop*` has no perspective, so `crop` must have none.
     public init(_ crop: CropEdit, storedWidth: Int, storedHeight: Int, fileOrientation: Int) {
+        assert(!crop.hasPerspective, "A Camera Raw crop cannot carry perspective")
+
         let stored = crop.unoriented(fileOrientation: fileOrientation)
             .contained(imageWidth: storedWidth, imageHeight: storedHeight)
         let corners = stored.corners(imageWidth: storedWidth, imageHeight: storedHeight)

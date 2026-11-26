@@ -106,3 +106,58 @@ extension CropEditOrientationTests {
         #expect(back.aspect == crop.aspect)
     }
 }
+
+// MARK: - Perspective
+
+extension CropEditOrientationTests {
+    static let perspectiveCrops: [CropEdit] = [
+        CropEdit(centerX: 0.1, centerY: -0.15, width: 0.5, height: 0.4, straighten: 7, vertical: 12, horizontal: -8),
+        CropEdit(width: 0.6, height: 0.6, vertical: -20),
+        CropEdit(width: 0.6, height: 0.6, horizontal: 25),
+    ]
+
+    @Test(arguments: OrientationEdit.allCases, perspectiveCrops)
+    func orientingUndoesUnorientingWithPerspective(tag: OrientationEdit, crop: CropEdit) {
+        let stored = crop.unoriented(fileOrientation: tag.rawValue)
+        let back = stored.oriented(fileOrientation: tag.rawValue)
+
+        #expect(back.vertical == crop.vertical && back.horizontal == crop.horizontal, "\(tag)")
+        #expect(stored.hasPerspective)
+    }
+
+    /// The stored crop's correction, drawn on the stored pixels, is the displayed correction carried
+    /// through the tag: the map conjugated by the tag, point for point.
+    @Test(arguments: OrientationEdit.allCases, perspectiveCrops)
+    func theUnorientedCorrectionIsTheSameMap(tag: OrientationEdit, crop: CropEdit) {
+        let storedWidth = 4032
+        let storedHeight = 3024
+        let displayedWidth = tag.swapsDimensions ? storedHeight : storedWidth
+        let displayedHeight = tag.swapsDimensions ? storedWidth : storedHeight
+
+        let displayedMap = crop.perspective(imageWidth: displayedWidth, imageHeight: displayedHeight)
+        let storedMap = crop.unoriented(fileOrientation: tag.rawValue).perspective(imageWidth: storedWidth, imageHeight: storedHeight)
+        let points = [SIMD2(0.0, 0), SIMD2(Double(displayedWidth), 0), SIMD2(700, 1900), SIMD2(Double(displayedWidth), Double(displayedHeight)), SIMD2(10, 2500)]
+
+        for point in points {
+            let expected = storedPoint(displayedMap.apply(point), tag: tag, storedWidth: storedWidth, storedHeight: storedHeight)
+            let actual = storedMap.apply(storedPoint(point, tag: tag, storedWidth: storedWidth, storedHeight: storedHeight))
+            let distance = ((expected - actual) * (expected - actual)).sum().squareRoot()
+            #expect(distance < 1e-6, "\(tag) \(point): \(expected) against \(actual)")
+        }
+    }
+
+    @Test(arguments: OrientationEdit.allCases, perspectiveCrops)
+    func theKeptSizeWithPerspectiveFollowsTheTag(tag: OrientationEdit, crop: CropEdit) {
+        let stored = crop.unoriented(fileOrientation: tag.rawValue)
+
+        for size in Self.sizes {
+            let displayedWidth = tag.swapsDimensions ? size.height : size.width
+            let displayedHeight = tag.swapsDimensions ? size.width : size.height
+            let shown = crop.keptPixelSize(imageWidth: displayedWidth, imageHeight: displayedHeight)
+            let kept = stored.keptPixelSize(imageWidth: size.width, imageHeight: size.height)
+
+            #expect(kept.width == (tag.swapsDimensions ? shown.height : shown.width), "\(tag) \(size)")
+            #expect(kept.height == (tag.swapsDimensions ? shown.width : shown.height), "\(tag) \(size)")
+        }
+    }
+}
