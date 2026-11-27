@@ -101,15 +101,16 @@ public struct CameraRawCrop: Sendable, Hashable {
 // MARK: - Perspective
 
 extension CameraRawCrop {
-    /// Lightroom's Vertical and Horizontal for a ``PerspectiveOrder/combined`` correction of `vertical`
-    /// and `horizontal` degrees on a `imageWidth × imageHeight` picture, in the same frame.
+    /// Lightroom's Vertical and Horizontal for a correction of `vertical` and `horizontal` degrees on a
+    /// `imageWidth × imageHeight` picture, in the same frame. Each axis maps on its own, as one axis alone does.
     public static func lightroomPerspective(vertical: Double, horizontal: Double, imageWidth: Int, imageHeight: Int) -> (vertical: Double, horizontal: Double) {
-        let tilt = tilt(vertical: vertical, horizontal: horizontal)
-        guard tilt > 0 else { return (0, 0) }
+        let ratio = longSideOverFocal(imageWidth: imageWidth, imageHeight: imageHeight)
 
-        let coefficient = 100 * tan(tilt) * longSideOverFocal(imageWidth: imageWidth, imageHeight: imageHeight)
-        let degrees = tilt * 180 / .pi
-        return (coefficient * vertical / degrees, coefficient * horizontal / degrees)
+        func value(_ degrees: Double) -> Double {
+            degrees == 0 ? 0 : 100 * tan(degrees * .pi / 180) * ratio
+        }
+
+        return (value(vertical), value(horizontal))
     }
 
     /// The inverse of ``lightroomPerspective(vertical:horizontal:imageWidth:imageHeight:)``: degrees.
@@ -119,12 +120,14 @@ extension CameraRawCrop {
         imageWidth: Int,
         imageHeight: Int
     ) -> (vertical: Double, horizontal: Double) {
-        let magnitude = (lightroomVertical * lightroomVertical + lightroomHorizontal * lightroomHorizontal).squareRoot() / 100
         let ratio = longSideOverFocal(imageWidth: imageWidth, imageHeight: imageHeight)
-        guard magnitude > 0, ratio > 0 else { return (0, 0) }
+        guard ratio > 0 else { return (0, 0) }
 
-        let degrees = atan(magnitude / ratio) * 180 / .pi
-        return (degrees * lightroomVertical / (100 * magnitude), degrees * lightroomHorizontal / (100 * magnitude))
+        func degrees(_ value: Double) -> Double {
+            value == 0 ? 0 : atan(value / 100 / ratio) * 180 / .pi
+        }
+
+        return (degrees(lightroomVertical), degrees(lightroomHorizontal))
     }
 
     /// The combined tilt in radians.
@@ -167,75 +170,40 @@ extension CameraRawCrop: Codable {
 // MARK: - Editing
 
 extension CropEdit {
-    /// The largest combined tilt a RAW or DNG takes, in degrees: where TorchTag's picture and
-    /// Lightroom's stay within a few pixels of each other.
+    /// The largest angle a RAW or DNG takes on either axis, in degrees, before rounding to a whole
+    /// Lightroom value.
     public static let cameraRawPerspectiveLimit = 17.5
 
-    /// The largest single-axis angle a RAW or DNG takes on a `imageWidth × imageHeight` picture: the
-    /// largest whole Lightroom value within ``cameraRawPerspectiveLimit``.
+    /// The largest angle a RAW or DNG takes on either axis of a `imageWidth × imageHeight` picture: that
+    /// of the largest whole Lightroom value within ``cameraRawPerspectiveLimit``.
     public static func cameraRawPerspectiveReach(imageWidth: Int, imageHeight: Int) -> Double {
-        let largest = largestLightroomMagnitude(imageWidth: imageWidth, imageHeight: imageHeight).rounded(.down)
-        return CameraRawCrop.perspectiveAngles(
-            lightroomVertical: largest, lightroomHorizontal: 0, imageWidth: imageWidth, imageHeight: imageHeight
+        CameraRawCrop.perspectiveAngles(
+            lightroomVertical: largestLightroomValue(imageWidth: imageWidth, imageHeight: imageHeight), lightroomHorizontal: 0,
+            imageWidth: imageWidth, imageHeight: imageHeight
         ).vertical
     }
 
-    /// The Lightroom magnitude, `√(V² + H²)`, at ``cameraRawPerspectiveLimit``.
-    private static func largestLightroomMagnitude(imageWidth: Int, imageHeight: Int) -> Double {
+    /// The largest whole Lightroom value within ``cameraRawPerspectiveLimit``.
+    static func largestLightroomValue(imageWidth: Int, imageHeight: Int) -> Double {
         // A hair over, so a value landing exactly on the limit is not lost to rounding.
-        100 * tan(cameraRawPerspectiveLimit * .pi / 180) * CameraRawCrop.longSideOverFocal(imageWidth: imageWidth, imageHeight: imageHeight) + 1e-9
+        let limit = 100 * tan(cameraRawPerspectiveLimit * .pi / 180) * CameraRawCrop.longSideOverFocal(imageWidth: imageWidth, imageHeight: imageHeight)
+        return (limit + 1e-9).rounded(.down)
     }
 
-    enum PerspectiveAxis {
-        case vertical, horizontal
-    }
-
-    /// `vertical` and `horizontal` degrees moved to the nearest angles Lightroom's whole-number values can
-    /// hold, within ``cameraRawPerspectiveLimit``. With `holding`, that axis keeps the Lightroom value it
-    /// has in `base` and the other stops at the limit, as a slider's end stop; otherwise a pair past it is
-    /// scaled back along its own direction.
-    static func cameraRawAngles(
-        vertical: Double,
-        horizontal: Double,
-        holding: PerspectiveAxis? = nil,
-        base: (vertical: Double, horizontal: Double) = (0, 0),
-        imageWidth: Int,
-        imageHeight: Int
-    ) -> (vertical: Double, horizontal: Double) {
-        func angles(_ lightroom: (vertical: Double, horizontal: Double)) -> (vertical: Double, horizontal: Double) {
-            CameraRawCrop.perspectiveAngles(
-                lightroomVertical: lightroom.vertical, lightroomHorizontal: lightroom.horizontal,
-                imageWidth: imageWidth, imageHeight: imageHeight
-            )
-        }
-
-        if let holding {
-            let lightroom = CameraRawCrop.lightroomPerspective(vertical: vertical, horizontal: horizontal, imageWidth: imageWidth, imageHeight: imageHeight)
-            let largest = largestLightroomMagnitude(imageWidth: imageWidth, imageHeight: imageHeight)
-            let kept = CameraRawCrop.lightroomPerspective(vertical: base.vertical, horizontal: base.horizontal, imageWidth: imageWidth, imageHeight: imageHeight)
-            let held = (holding == .vertical ? kept.vertical : kept.horizontal).rounded()
-            let room = max(0, largest * largest - held * held).squareRoot().rounded(.down)
-            let moving = (holding == .vertical ? lightroom.horizontal : lightroom.vertical).rounded()
-            let stopped = min(max(moving, -room), room)
-            return angles(holding == .vertical ? (held, stopped) : (stopped, held))
-        }
-
-        var vertical = vertical
-        var horizontal = horizontal
-        let tilt = (vertical * vertical + horizontal * horizontal).squareRoot()
-        if tilt > cameraRawPerspectiveLimit {
-            vertical *= cameraRawPerspectiveLimit / tilt
-            horizontal *= cameraRawPerspectiveLimit / tilt
-        }
-
+    /// `vertical` and `horizontal` degrees, each moved on its own to the nearest angle a whole Lightroom
+    /// value holds, within ``cameraRawPerspectiveReach(imageWidth:imageHeight:)``. An angle already on one
+    /// comes back unchanged.
+    static func cameraRawAngles(vertical: Double, horizontal: Double, imageWidth: Int, imageHeight: Int) -> (vertical: Double, horizontal: Double) {
+        let largest = largestLightroomValue(imageWidth: imageWidth, imageHeight: imageHeight)
         let lightroom = CameraRawCrop.lightroomPerspective(vertical: vertical, horizontal: horizontal, imageWidth: imageWidth, imageHeight: imageHeight)
 
-        func snapped(_ rule: FloatingPointRoundingRule) -> (vertical: Double, horizontal: Double) {
-            angles((lightroom.vertical.rounded(rule), lightroom.horizontal.rounded(rule)))
+        func snapped(_ value: Double) -> Double {
+            min(max(value.rounded(), -largest), largest)
         }
 
-        let nearest = snapped(.toNearestOrAwayFromZero)
-        let nearestTilt = (nearest.vertical * nearest.vertical + nearest.horizontal * nearest.horizontal).squareRoot()
-        return nearestTilt > cameraRawPerspectiveLimit ? snapped(.towardZero) : nearest
+        return CameraRawCrop.perspectiveAngles(
+            lightroomVertical: snapped(lightroom.vertical), lightroomHorizontal: snapped(lightroom.horizontal),
+            imageWidth: imageWidth, imageHeight: imageHeight
+        )
     }
 }

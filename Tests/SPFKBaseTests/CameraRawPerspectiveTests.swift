@@ -59,7 +59,9 @@ struct CameraRawPerspectiveTests {
         let edit = crop.cropEdit(storedWidth: Self.width, storedHeight: Self.height, fileOrientation: 1)
         #expect(edit.perspectiveOrder == .combined)
         #expect(abs(edit.vertical - edit.horizontal) < 1e-12)
-        #expect(edit.vertical > 0)
+        // Each axis reads as it would alone.
+        #expect(abs(edit.vertical - Self.lightroom(20, 0).vertical) < 1e-12)
+        #expect(abs(edit.vertical - 8.84) < 0.01)
 
         let back = CameraRawCrop(edit, storedWidth: Self.width, storedHeight: Self.height, fileOrientation: 1)
         #expect(abs(back.vertical - 20) < 1e-9)
@@ -220,20 +222,20 @@ struct CameraRawPerspectiveTests {
 
     // MARK: - Limit and snap
 
-    @Test func combinesAxesLimitsAndSnaps() {
+    /// Each axis is limited on its own to the file's reach; the pair's combined tilt is not.
+    @Test func combinesAxesLimitsEachAxisAndSnaps() {
         let crop = CropEdit().perspective(
-            toShownVertical: 20, horizontal: 20, orientation: .up,
+            toShownVertical: 20, horizontal: -20, orientation: .up,
             imageWidth: Self.width, imageHeight: Self.height, combinesAxes: true
         )
-        let tilt = (crop.vertical * crop.vertical + crop.horizontal * crop.horizontal).squareRoot()
-        #expect(tilt <= CropEdit.cameraRawPerspectiveLimit + 1e-9)
-        #expect(tilt > CropEdit.cameraRawPerspectiveLimit - 0.5)
-        #expect(abs(crop.vertical / crop.horizontal - 1) < 0.05)
+        let reach = CropEdit.cameraRawPerspectiveReach(imageWidth: Self.width, imageHeight: Self.height)
+        #expect(crop.vertical == reach)
+        #expect(crop.horizontal == -reach)
         #expect(crop.perspectiveOrder == .combined)
 
         let raw = CameraRawCrop(crop, storedWidth: Self.width, storedHeight: Self.height, fileOrientation: 1)
-        #expect(abs(raw.vertical - raw.vertical.rounded()) < 1e-9)
-        #expect(abs(raw.horizontal - raw.horizontal.rounded()) < 1e-9)
+        #expect(abs(raw.vertical - 40) < 1e-9)
+        #expect(abs(raw.horizontal + 40) < 1e-9)
     }
 
     @Test func combinesAxesSnapsToALightroomValue() {
@@ -259,39 +261,26 @@ struct CameraRawPerspectiveTests {
         #expect(abs(raw.horizontal - raw.horizontal.rounded()) < 1e-9)
     }
 
-    /// Lightroom's whole-number values, `crop` carries on a `width × height` picture.
-    static func lightroomValues(_ crop: CropEdit, width: Int = width, height: Int = height) -> (vertical: Double, horizontal: Double) {
-        CameraRawCrop.lightroomPerspective(vertical: crop.vertical, horizontal: crop.horizontal, imageWidth: width, imageHeight: height)
-    }
-
-    static func tilt(lightroomVertical: Double, lightroomHorizontal: Double, width: Int = width, height: Int = height) -> Double {
-        let angles = CameraRawCrop.perspectiveAngles(
-            lightroomVertical: lightroomVertical, lightroomHorizontal: lightroomHorizontal, imageWidth: width, imageHeight: height
-        )
-        return (angles.vertical * angles.vertical + angles.horizontal * angles.horizontal).squareRoot()
-    }
-
-    /// One slider moved past the combined limit stops there; the other keeps its Lightroom value.
+    /// One axis moving leaves the other's angle bit-identical, all the way to the reach.
     @Test(arguments: [false, true])
-    func theMovedSliderStopsAtTheLimitAndTheOtherHolds(movesHorizontal: Bool) {
+    func movingOneAxisLeavesTheOtherBitIdentical(movesHorizontal: Bool) {
         let first = CropEdit().perspective(
-            toShownVertical: movesHorizontal ? 17.3 : 0, horizontal: movesHorizontal ? 0 : 17.3, orientation: .up,
+            toShownVertical: movesHorizontal ? 17.3 : 0, horizontal: movesHorizontal ? 0 : -17.3, orientation: .up,
             imageWidth: Self.width, imageHeight: Self.height, combinesAxes: true
         )
-        let held = Self.lightroomValues(first)
-        let moved = first.perspective(
-            toShownVertical: movesHorizontal ? first.vertical : 17.5, horizontal: movesHorizontal ? 17.5 : first.horizontal,
-            orientation: .up, imageWidth: Self.width, imageHeight: Self.height, combinesAxes: true
-        )
-        let values = Self.lightroomValues(moved)
-        let (heldValue, movedValue) = movesHorizontal ? (values.vertical, values.horizontal) : (values.horizontal, values.vertical)
 
-        #expect(abs(heldValue - (movesHorizontal ? held.vertical : held.horizontal)) < 1e-6)
-        #expect(abs(heldValue - 40) < 1e-6)
-        #expect(abs(movedValue - movedValue.rounded()) < 1e-6)
-        #expect(movedValue.rounded() > 0)
-        #expect(Self.tilt(lightroomVertical: heldValue, lightroomHorizontal: movedValue.rounded()) <= CropEdit.cameraRawPerspectiveLimit + 1e-9)
-        #expect(Self.tilt(lightroomVertical: heldValue, lightroomHorizontal: movedValue.rounded() + 1) > CropEdit.cameraRawPerspectiveLimit)
+        for step in 0 ... 40 {
+            let moving = Double(step) * 0.5
+            let moved = first.perspective(
+                toShownVertical: movesHorizontal ? first.vertical : moving, horizontal: movesHorizontal ? moving : first.horizontal,
+                orientation: .up, imageWidth: Self.width, imageHeight: Self.height, combinesAxes: true
+            )
+            if movesHorizontal {
+                #expect(moved.vertical == first.vertical, "at \(moving)")
+            } else {
+                #expect(moved.horizontal == first.horizontal, "at \(moving)")
+            }
+        }
     }
 
     /// The slider's end is the largest single-axis value Lightroom stores within the limit.
@@ -302,7 +291,8 @@ struct CameraRawPerspectiveTests {
 
         #expect(abs(value - value.rounded()) < 1e-6)
         #expect(reach <= CropEdit.cameraRawPerspectiveLimit)
-        #expect(Self.tilt(lightroomVertical: value.rounded() + 1, lightroomHorizontal: 0, width: width, height: height) > CropEdit.cameraRawPerspectiveLimit)
+        let next = CameraRawCrop.perspectiveAngles(lightroomVertical: value.rounded() + 1, lightroomHorizontal: 0, imageWidth: width, imageHeight: height)
+        #expect(next.vertical > CropEdit.cameraRawPerspectiveLimit)
 
         let end = CropEdit().perspective(
             toShownVertical: reach, horizontal: 0, orientation: .up, imageWidth: width, imageHeight: height, combinesAxes: true
