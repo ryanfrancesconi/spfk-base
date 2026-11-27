@@ -21,6 +21,7 @@ extension CropEdit {
             straighten: tag.isMirrored ? -straighten : straighten,
             vertical: angles.vertical,
             horizontal: angles.horizontal,
+            perspectiveOrder: angles.order,
             aspect: aspect,
             customWidth: customWidth,
             customHeight: customHeight
@@ -45,6 +46,7 @@ extension CropEdit {
             straighten: tag.isMirrored ? -straighten : straighten,
             vertical: angles.vertical,
             horizontal: angles.horizontal,
+            perspectiveOrder: angles.order,
             aspect: aspect,
             customWidth: customWidth,
             customHeight: customHeight

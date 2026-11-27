@@ -114,6 +114,7 @@ extension CropEditOrientationTests {
         CropEdit(centerX: 0.1, centerY: -0.15, width: 0.5, height: 0.4, straighten: 7, vertical: 12, horizontal: -8),
         CropEdit(width: 0.6, height: 0.6, vertical: -20),
         CropEdit(width: 0.6, height: 0.6, horizontal: 25),
+        CropEdit(centerX: -0.05, width: 0.5, height: 0.5, straighten: -4, vertical: -15, horizontal: 20, perspectiveOrder: .horizontalLast),
     ]
 
     @Test(arguments: OrientationEdit.allCases, perspectiveCrops)
@@ -121,7 +122,7 @@ extension CropEditOrientationTests {
         let stored = crop.unoriented(fileOrientation: tag.rawValue)
         let back = stored.oriented(fileOrientation: tag.rawValue)
 
-        #expect(back.vertical == crop.vertical && back.horizontal == crop.horizontal, "\(tag)")
+        #expect(back.vertical == crop.vertical && back.horizontal == crop.horizontal && back.perspectiveOrder == crop.perspectiveOrder, "\(tag)")
         #expect(stored.hasPerspective)
     }
 

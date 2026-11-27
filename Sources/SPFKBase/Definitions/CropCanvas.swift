@@ -38,14 +38,15 @@ public struct CropCanvas: Sendable, Equatable {
     public var shownVertical: Double { shownAngles.vertical }
     public var shownHorizontal: Double { shownAngles.horizontal }
 
-    private var shownAngles: (vertical: Double, horizontal: Double) {
+    private var shownAngles: (vertical: Double, horizontal: Double, order: PerspectiveOrder) {
         crop.perspectiveAngles(carriedBy: orientation.shownUnitPoint(forDisplayed:))
     }
 
     /// The correction in the shown picture's pixels, y down, before the turn.
     public var shownPerspective: Homography {
         let swaps = orientation.swapsDimensions
-        return CropEdit(vertical: shownVertical, horizontal: shownHorizontal).perspective(
+        let shown = shownAngles
+        return CropEdit(vertical: shown.vertical, horizontal: shown.horizontal, perspectiveOrder: shown.order).perspective(
             imageWidth: swaps ? imageHeight : imageWidth,
             imageHeight: swaps ? imageWidth : imageHeight
         )
@@ -112,6 +113,7 @@ public struct CropCanvas: Sendable, Equatable {
             straighten: base.straighten,
             vertical: base.vertical,
             horizontal: base.horizontal,
+            perspectiveOrder: base.perspectiveOrder,
             aspect: base.aspect,
             customWidth: base.customWidth,
             customHeight: base.customHeight

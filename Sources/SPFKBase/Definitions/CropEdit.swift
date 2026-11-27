@@ -26,6 +26,10 @@ public struct CropEdit: Sendable, Hashable {
     public var vertical: Double
     public var horizontal: Double
 
+    /// Which angle's rotation applies last. Clamped to ``PerspectiveOrder/verticalLast`` unless both
+    /// angles are set, since only then does it change the picture.
+    public var perspectiveOrder: PerspectiveOrder
+
     /// The constraint the user chose. Not geometry: ``isIdentity`` ignores it.
     public var aspect: CropAspect
 
@@ -42,6 +46,7 @@ public struct CropEdit: Sendable, Hashable {
         straighten: Double = 0,
         vertical: Double = 0,
         horizontal: Double = 0,
+        perspectiveOrder: PerspectiveOrder = .verticalLast,
         aspect: CropAspect = .freeform,
         customWidth: Double = 0,
         customHeight: Double = 0
@@ -53,6 +58,7 @@ public struct CropEdit: Sendable, Hashable {
         self.straighten = Self.sanitize(straighten, default: 0, in: Self.straightenRange)
         self.vertical = Self.sanitize(vertical, default: 0, in: Self.perspectiveRange)
         self.horizontal = Self.sanitize(horizontal, default: 0, in: Self.perspectiveRange)
+        self.perspectiveOrder = self.vertical != 0 && self.horizontal != 0 ? perspectiveOrder : .verticalLast
         self.aspect = aspect
         self.customWidth = Self.sanitize(customWidth, default: 0, in: Self.customRange)
         self.customHeight = Self.sanitize(customHeight, default: 0, in: Self.customRange)
@@ -82,7 +88,8 @@ public struct CropEdit: Sendable, Hashable {
     public var sanitized: Self {
         Self(
             centerX: centerX, centerY: centerY, width: width, height: height, straighten: straighten,
-            vertical: vertical, horizontal: horizontal, aspect: aspect, customWidth: customWidth, customHeight: customHeight
+            vertical: vertical, horizontal: horizontal, perspectiveOrder: perspectiveOrder,
+            aspect: aspect, customWidth: customWidth, customHeight: customHeight
         )
     }
 
@@ -162,12 +169,13 @@ public struct CropEdit: Sendable, Hashable {
         imageHeight: Int,
         straighten: Double = 0,
         vertical: Double = 0,
-        horizontal: Double = 0
+        horizontal: Double = 0,
+        perspectiveOrder: PerspectiveOrder = .verticalLast
     ) -> CropEdit {
         let straighten = sanitize(straighten, default: 0, in: straightenRange)
         let width = Double(imageWidth)
         let height = Double(imageHeight)
-        let corrected = CropEdit(straighten: straighten, vertical: vertical, horizontal: horizontal)
+        let corrected = CropEdit(straighten: straighten, vertical: vertical, horizontal: horizontal, perspectiveOrder: perspectiveOrder)
 
         guard aspect.isFinite, aspect > 0, width > 0, height > 0 else { return corrected }
 
@@ -196,6 +204,7 @@ public struct CropEdit: Sendable, Hashable {
         straighten: Double = 0,
         vertical: Double = 0,
         horizontal: Double = 0,
+        perspectiveOrder: PerspectiveOrder = .verticalLast,
         swapped: Bool = false
     ) -> CropEdit {
         var ratio: Double
@@ -216,7 +225,7 @@ public struct CropEdit: Sendable, Hashable {
 
         var result = largestCentered(
             aspect: ratio, imageWidth: displayedWidth, imageHeight: displayedHeight,
-            straighten: straighten, vertical: vertical, horizontal: horizontal
+            straighten: straighten, vertical: vertical, horizontal: horizontal, perspectiveOrder: perspectiveOrder
         )
         result.aspect = aspect
         return result
@@ -256,10 +265,10 @@ public enum CropAspect: String, Codable, Sendable, CaseIterable {
 
 extension CropEdit: Codable {
     private enum CodingKeys: String, CodingKey {
-        case centerX, centerY, width, height, straighten, vertical, horizontal, aspect, customWidth, customHeight
+        case centerX, centerY, width, height, straighten, vertical, horizontal, perspectiveOrder, aspect, customWidth, customHeight
     }
 
-    /// A missing custom side or perspective angle reads as unset, so data written before it existed
+    /// A missing custom side, perspective angle or order reads as unset, so data written before it existed
     /// still reads.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -272,6 +281,7 @@ extension CropEdit: Codable {
             straighten: try c.decode(Double.self, forKey: .straighten),
             vertical: try c.decodeIfPresent(Double.self, forKey: .vertical) ?? 0,
             horizontal: try c.decodeIfPresent(Double.self, forKey: .horizontal) ?? 0,
+            perspectiveOrder: try c.decodeIfPresent(PerspectiveOrder.self, forKey: .perspectiveOrder) ?? .verticalLast,
             aspect: try c.decode(CropAspect.self, forKey: .aspect),
             customWidth: try c.decodeIfPresent(Double.self, forKey: .customWidth) ?? 0,
             customHeight: try c.decodeIfPresent(Double.self, forKey: .customHeight) ?? 0

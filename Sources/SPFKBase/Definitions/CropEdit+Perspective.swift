@@ -11,9 +11,9 @@ extension CropEdit {
     /// in the `imageWidth × imageHeight` frame, y down. The picture's center stays where it is.
     ///
     /// A camera rotation by `vertical` about the picture's horizontal axis and `horizontal` about its
-    /// vertical one, taken together as a single rotation about the axis `(vertical, horizontal)`, so
-    /// that a turn or mirror of the picture maps it to another pair of angles exactly. One axis alone
-    /// is `CIPerspectiveRotate` with pitch `-vertical` and yaw `-horizontal`.
+    /// vertical one, composed in ``perspectiveOrder``: `Rx · Ry` for ``PerspectiveOrder/verticalLast``,
+    /// Photos' two-axis correction. One axis alone is `CIPerspectiveRotate` with pitch `-vertical` and
+    /// yaw `-horizontal`.
     public func perspective(imageWidth: Int, imageHeight: Int) -> Homography {
         guard hasPerspective else { return .identity }
 
@@ -25,7 +25,9 @@ extension CropEdit {
         let toCentered = Homography(SIMD3(1, 0, -width / 2), SIMD3(0, -1, height / 2), SIMD3(0, 0, 1))
         let fromCentered = Homography(SIMD3(1, 0, width / 2), SIMD3(0, -1, height / 2), SIMD3(0, 0, 1))
 
-        let rotation = Self.rotation(about: SIMD3(vertical * .pi / 180, horizontal * .pi / 180, 0))
+        let pitch = Self.rotationX(vertical * .pi / 180)
+        let yaw = Self.rotationY(horizontal * .pi / 180)
+        let rotation = perspectiveOrder == .verticalLast ? pitch.composed(after: yaw) : yaw.composed(after: pitch)
         let projected = Homography(
             rotation.row0 * SIMD3(1, 1, focal),
             rotation.row1 * SIMD3(1, 1, focal),
@@ -48,9 +50,10 @@ extension CropEdit {
         return [SIMD2(0, 0), SIMD2(width, 0), SIMD2(width, height), SIMD2(0, height)].map(map.apply)
     }
 
-    /// These angles as they read once the picture is carried by `map`, a unit-point map that turns or
-    /// mirrors it (``OrientationEdit/shownUnitPoint(forDisplayed:)`` and its inverse). Exact.
-    public func perspectiveAngles(carriedBy map: (SIMD2<Double>) -> SIMD2<Double>) -> (vertical: Double, horizontal: Double) {
+    /// These angles and their order as they read once the picture is carried by `map`, a unit-point map
+    /// that turns or mirrors it (``OrientationEdit/shownUnitPoint(forDisplayed:)`` and its inverse). Exact:
+    /// each rotation is carried on its own, and a quarter turn trades their axes and so their order.
+    public func perspectiveAngles(carriedBy map: (SIMD2<Double>) -> SIMD2<Double>) -> (vertical: Double, horizontal: Double, order: PerspectiveOrder) {
         let origin = map(SIMD2(0.5, 0.5))
         let xAxis = map(SIMD2(1.5, 0.5)) - origin
         let yAxis = map(SIMD2(0.5, 1.5)) - origin
@@ -58,7 +61,8 @@ extension CropEdit {
 
         // The rotation's axis in y-down pixels is (-vertical, horizontal). A mirror reverses the rotation.
         let carried = (xAxis * -vertical + yAxis * horizontal) * determinant
-        return (vertical: -carried.x, horizontal: carried.y)
+        let swaps = abs(xAxis.y) > abs(xAxis.x)
+        return (vertical: -carried.x, horizontal: carried.y, order: swaps ? perspectiveOrder.flipped : perspectiveOrder)
     }
 
     // MARK: - Containment
@@ -79,7 +83,7 @@ extension CropEdit {
         return result.sanitized
     }
 
-    /// ``largestCentered(aspect:imageWidth:imageHeight:straighten:vertical:horizontal:)`` for this
+    /// ``largestCentered(aspect:imageWidth:imageHeight:straighten:vertical:horizontal:perspectiveOrder:)`` for this
     /// crop's straighten and perspective, against the corrected picture's quad.
     func largestCenteredInPictureQuad(aspect: Double, imageWidth: Int, imageHeight: Int) -> CropEdit {
         let width = Double(imageWidth)
@@ -131,20 +135,13 @@ extension CropEdit {
         return limit
     }
 
-    /// Rodrigues' formula: the rotation by `|vector|` radians about `vector`.
-    private static func rotation(about vector: SIMD3<Double>) -> Homography {
-        let angle = (vector * vector).sum().squareRoot()
-        guard angle > 0 else { return .identity }
+    /// The rotation by `angle` radians about x, in a y-up frame.
+    private static func rotationX(_ angle: Double) -> Homography {
+        Homography(SIMD3(1, 0, 0), SIMD3(0, cos(angle), -sin(angle)), SIMD3(0, sin(angle), cos(angle)))
+    }
 
-        let k = vector / angle
-        let c = cos(angle)
-        let s = sin(angle)
-        let t = 1 - c
-
-        return Homography(
-            SIMD3(c + k.x * k.x * t, k.x * k.y * t - k.z * s, k.x * k.z * t + k.y * s),
-            SIMD3(k.y * k.x * t + k.z * s, c + k.y * k.y * t, k.y * k.z * t - k.x * s),
-            SIMD3(k.z * k.x * t - k.y * s, k.z * k.y * t + k.x * s, c + k.z * k.z * t)
-        )
+    /// The rotation by `angle` radians about y, in a y-up frame.
+    private static func rotationY(_ angle: Double) -> Homography {
+        Homography(SIMD3(cos(angle), 0, sin(angle)), SIMD3(0, 1, 0), SIMD3(-sin(angle), 0, cos(angle)))
     }
 }

@@ -136,11 +136,14 @@ struct CropEditPerspectiveTests {
     }
 
     @Test func croppingToAnAspectKeepsThePerspective() {
-        let crop = CropEdit.cropping(to: .ratio4x5, displayedWidth: 4032, displayedHeight: 3024, straighten: 5, vertical: 10, horizontal: -6)
-        #expect(crop.vertical == 10 && crop.horizontal == -6 && crop.aspect == .ratio4x5)
+        let crop = CropEdit.cropping(
+            to: .ratio4x5, displayedWidth: 4032, displayedHeight: 3024, straighten: 5, vertical: 10, horizontal: -6, perspectiveOrder: .horizontalLast
+        )
+        #expect(crop.vertical == 10 && crop.horizontal == -6 && crop.perspectiveOrder == .horizontalLast && crop.aspect == .ratio4x5)
 
-        let applied = CropEdit(vertical: 10, horizontal: -6).applyingAspect(.square, swapped: false, displayedWidth: 4032, displayedHeight: 3024, orientation: .up)
-        #expect(applied.vertical == 10 && applied.horizontal == -6)
+        let applied = CropEdit(vertical: 10, horizontal: -6, perspectiveOrder: .horizontalLast)
+            .applyingAspect(.square, swapped: false, displayedWidth: 4032, displayedHeight: 3024, orientation: .up)
+        #expect(applied.vertical == 10 && applied.horizontal == -6 && applied.perspectiveOrder == .horizontalLast)
         for corner in applied.corners(imageWidth: 4032, imageHeight: 3024) {
             #expect(Self.isInside(corner, polygon: applied.pictureQuad(imageWidth: 4032, imageHeight: 3024)))
         }

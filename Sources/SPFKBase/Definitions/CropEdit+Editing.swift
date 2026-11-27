@@ -49,6 +49,9 @@ extension CropEdit {
     /// This crop corrected by `shownVertical` and `shownHorizontal` degrees as shown under
     /// `orientation`, shrunk about its center only as far as it must be to stay inside the corrected
     /// picture. Call it on the crop a gesture began with, as ``straightened(to:orientation:imageWidth:imageHeight:)``.
+    ///
+    /// A crop with both angles set keeps its ``perspectiveOrder``, so the picture does not jump; otherwise
+    /// the order is Photos' as shown, the vertical rotation last.
     public func perspective(
         toShownVertical shownVertical: Double,
         horizontal shownHorizontal: Double,
@@ -62,6 +65,9 @@ extension CropEdit {
         var corrected = self
         corrected.vertical = angles.vertical
         corrected.horizontal = angles.horizontal
+        if vertical == 0 || horizontal == 0 {
+            corrected.perspectiveOrder = angles.order
+        }
         return corrected.sanitized.contained(imageWidth: imageWidth, imageHeight: imageHeight)
     }
 
@@ -94,7 +100,8 @@ extension CropEdit {
                 imageHeight: displayedHeight,
                 straighten: straighten,
                 vertical: vertical,
-                horizontal: horizontal
+                horizontal: horizontal,
+                perspectiveOrder: perspectiveOrder
             )
 
         default:
@@ -106,6 +113,7 @@ extension CropEdit {
                 straighten: straighten,
                 vertical: vertical,
                 horizontal: horizontal,
+                perspectiveOrder: perspectiveOrder,
                 swapped: swapped
             )
         }

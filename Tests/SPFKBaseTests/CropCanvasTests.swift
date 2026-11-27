@@ -151,7 +151,7 @@ extension CropCanvasTests {
 
             #expect(isClose(back.centerX, crop.centerX) && isClose(back.centerY, crop.centerY), "\(orientation) \(crop)")
             #expect(isClose(back.width, crop.width) && isClose(back.height, crop.height), "\(orientation) \(crop)")
-            #expect(back.vertical == crop.vertical && back.horizontal == crop.horizontal)
+            #expect(back.vertical == crop.vertical && back.horizontal == crop.horizontal && back.perspectiveOrder == crop.perspectiveOrder)
 
             let half = canvas.frameSize / 2
             let corners = [SIMD2(-half.x, -half.y), SIMD2(half.x, -half.y), half, SIMD2(-half.x, half.y)].map { canvas.frameCenter + $0 }
