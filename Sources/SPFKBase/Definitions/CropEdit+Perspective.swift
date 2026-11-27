@@ -12,8 +12,8 @@ extension CropEdit {
     ///
     /// A camera rotation by `vertical` about the picture's horizontal axis and `horizontal` about its
     /// vertical one, composed in ``perspectiveOrder``: `Rx · Ry` for ``PerspectiveOrder/verticalLast``,
-    /// Photos' two-axis correction. One axis alone is `CIPerspectiveRotate` with pitch `-vertical` and
-    /// yaw `-horizontal`.
+    /// Photos' two-axis correction, or one rotation about their sum for ``PerspectiveOrder/combined``.
+    /// One axis alone is `CIPerspectiveRotate` with pitch `-vertical` and yaw `-horizontal`.
     public func perspective(imageWidth: Int, imageHeight: Int) -> Homography {
         guard hasPerspective else { return .identity }
 
@@ -27,7 +27,11 @@ extension CropEdit {
 
         let pitch = Self.rotationX(vertical * .pi / 180)
         let yaw = Self.rotationY(horizontal * .pi / 180)
-        let rotation = perspectiveOrder == .verticalLast ? pitch.composed(after: yaw) : yaw.composed(after: pitch)
+        let rotation: Homography = switch perspectiveOrder {
+        case .verticalLast: pitch.composed(after: yaw)
+        case .horizontalLast: yaw.composed(after: pitch)
+        case .combined: Self.rotation(about: SIMD2(vertical, horizontal) * .pi / 180)
+        }
         let projected = Homography(
             rotation.row0 * SIMD3(1, 1, focal),
             rotation.row1 * SIMD3(1, 1, focal),
@@ -133,6 +137,26 @@ extension CropEdit {
         }
 
         return limit
+    }
+
+    /// The rotation about the in-plane axis `axis`, in a y-up frame, by its length in radians (Rodrigues).
+    /// One component alone is ``rotationX(_:)`` or ``rotationY(_:)`` exactly.
+    private static func rotation(about axis: SIMD2<Double>) -> Homography {
+        if axis.y == 0 { return rotationX(axis.x) }
+        if axis.x == 0 { return rotationY(axis.y) }
+
+        let angle = (axis * axis).sum().squareRoot()
+        let x = axis.x / angle
+        let y = axis.y / angle
+        let c = cos(angle)
+        let s = sin(angle)
+        let t = 1 - c
+
+        return Homography(
+            SIMD3(c + t * x * x, t * x * y, s * y),
+            SIMD3(t * x * y, c + t * y * y, -s * x),
+            SIMD3(-s * y, s * x, c)
+        )
     }
 
     /// The rotation by `angle` radians about x, in a y-up frame.

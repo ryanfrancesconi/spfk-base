@@ -52,12 +52,17 @@ extension CropEdit {
     ///
     /// A crop with both angles set keeps its ``perspectiveOrder``, so the picture does not jump; otherwise
     /// the order is Photos' as shown, the vertical rotation last.
+    ///
+    /// `combinesAxes` is for a RAW or DNG, whose correction Lightroom reads back: the order is
+    /// ``PerspectiveOrder/combined``, and the angles are limited to ``cameraRawPerspectiveLimit`` and
+    /// moved to the nearest ones Lightroom's whole-number values hold.
     public func perspective(
         toShownVertical shownVertical: Double,
         horizontal shownHorizontal: Double,
         orientation: OrientationEdit,
         imageWidth: Int,
-        imageHeight: Int
+        imageHeight: Int,
+        combinesAxes: Bool = false
     ) -> CropEdit {
         let shown = CropEdit(vertical: shownVertical, horizontal: shownHorizontal)
         let angles = shown.perspectiveAngles(carriedBy: orientation.displayedUnitPoint(forShown:))
@@ -65,7 +70,14 @@ extension CropEdit {
         var corrected = self
         corrected.vertical = angles.vertical
         corrected.horizontal = angles.horizontal
-        if vertical == 0 || horizontal == 0 {
+
+        if combinesAxes {
+            // A quarter turn only swaps and signs the two values, so snapping here is snapping in the stored frame.
+            let snapped = Self.cameraRawAngles(vertical: angles.vertical, horizontal: angles.horizontal, imageWidth: imageWidth, imageHeight: imageHeight)
+            corrected.vertical = snapped.vertical
+            corrected.horizontal = snapped.horizontal
+            corrected.perspectiveOrder = .combined
+        } else if vertical == 0 || horizontal == 0 {
             corrected.perspectiveOrder = angles.order
         }
         return corrected.sanitized.contained(imageWidth: imageWidth, imageHeight: imageHeight)
