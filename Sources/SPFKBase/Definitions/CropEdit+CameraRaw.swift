@@ -133,7 +133,7 @@ extension CameraRawCrop {
     }
 
     /// The long side over ``CropEdit/perspectiveFocalLength`` in pixels: the same in either frame.
-    private static func longSideOverFocal(imageWidth: Int, imageHeight: Int) -> Double {
+    static func longSideOverFocal(imageWidth: Int, imageHeight: Int) -> Double {
         let width = Double(imageWidth)
         let height = Double(imageHeight)
         let focal = CropEdit.perspectiveFocalLength / 43.27 * (width * width + height * height).squareRoot()
@@ -171,9 +171,55 @@ extension CropEdit {
     /// Lightroom's stay within a few pixels of each other.
     public static let cameraRawPerspectiveLimit = 17.5
 
-    /// `vertical` and `horizontal` degrees limited to ``cameraRawPerspectiveLimit`` along their own
-    /// direction, then moved to the nearest angles Lightroom's whole-number values can hold.
-    static func cameraRawAngles(vertical: Double, horizontal: Double, imageWidth: Int, imageHeight: Int) -> (vertical: Double, horizontal: Double) {
+    /// The largest single-axis angle a RAW or DNG takes on a `imageWidth × imageHeight` picture: the
+    /// largest whole Lightroom value within ``cameraRawPerspectiveLimit``.
+    public static func cameraRawPerspectiveReach(imageWidth: Int, imageHeight: Int) -> Double {
+        let largest = largestLightroomMagnitude(imageWidth: imageWidth, imageHeight: imageHeight).rounded(.down)
+        return CameraRawCrop.perspectiveAngles(
+            lightroomVertical: largest, lightroomHorizontal: 0, imageWidth: imageWidth, imageHeight: imageHeight
+        ).vertical
+    }
+
+    /// The Lightroom magnitude, `√(V² + H²)`, at ``cameraRawPerspectiveLimit``.
+    private static func largestLightroomMagnitude(imageWidth: Int, imageHeight: Int) -> Double {
+        // A hair over, so a value landing exactly on the limit is not lost to rounding.
+        100 * tan(cameraRawPerspectiveLimit * .pi / 180) * CameraRawCrop.longSideOverFocal(imageWidth: imageWidth, imageHeight: imageHeight) + 1e-9
+    }
+
+    enum PerspectiveAxis {
+        case vertical, horizontal
+    }
+
+    /// `vertical` and `horizontal` degrees moved to the nearest angles Lightroom's whole-number values can
+    /// hold, within ``cameraRawPerspectiveLimit``. With `holding`, that axis keeps the Lightroom value it
+    /// has in `base` and the other stops at the limit, as a slider's end stop; otherwise a pair past it is
+    /// scaled back along its own direction.
+    static func cameraRawAngles(
+        vertical: Double,
+        horizontal: Double,
+        holding: PerspectiveAxis? = nil,
+        base: (vertical: Double, horizontal: Double) = (0, 0),
+        imageWidth: Int,
+        imageHeight: Int
+    ) -> (vertical: Double, horizontal: Double) {
+        func angles(_ lightroom: (vertical: Double, horizontal: Double)) -> (vertical: Double, horizontal: Double) {
+            CameraRawCrop.perspectiveAngles(
+                lightroomVertical: lightroom.vertical, lightroomHorizontal: lightroom.horizontal,
+                imageWidth: imageWidth, imageHeight: imageHeight
+            )
+        }
+
+        if let holding {
+            let lightroom = CameraRawCrop.lightroomPerspective(vertical: vertical, horizontal: horizontal, imageWidth: imageWidth, imageHeight: imageHeight)
+            let largest = largestLightroomMagnitude(imageWidth: imageWidth, imageHeight: imageHeight)
+            let kept = CameraRawCrop.lightroomPerspective(vertical: base.vertical, horizontal: base.horizontal, imageWidth: imageWidth, imageHeight: imageHeight)
+            let held = (holding == .vertical ? kept.vertical : kept.horizontal).rounded()
+            let room = max(0, largest * largest - held * held).squareRoot().rounded(.down)
+            let moving = (holding == .vertical ? lightroom.horizontal : lightroom.vertical).rounded()
+            let stopped = min(max(moving, -room), room)
+            return angles(holding == .vertical ? (held, stopped) : (stopped, held))
+        }
+
         var vertical = vertical
         var horizontal = horizontal
         let tilt = (vertical * vertical + horizontal * horizontal).squareRoot()
@@ -184,17 +230,12 @@ extension CropEdit {
 
         let lightroom = CameraRawCrop.lightroomPerspective(vertical: vertical, horizontal: horizontal, imageWidth: imageWidth, imageHeight: imageHeight)
 
-        func angles(_ rule: FloatingPointRoundingRule) -> (vertical: Double, horizontal: Double) {
-            CameraRawCrop.perspectiveAngles(
-                lightroomVertical: lightroom.vertical.rounded(rule),
-                lightroomHorizontal: lightroom.horizontal.rounded(rule),
-                imageWidth: imageWidth,
-                imageHeight: imageHeight
-            )
+        func snapped(_ rule: FloatingPointRoundingRule) -> (vertical: Double, horizontal: Double) {
+            angles((lightroom.vertical.rounded(rule), lightroom.horizontal.rounded(rule)))
         }
 
-        let nearest = angles(.toNearestOrAwayFromZero)
+        let nearest = snapped(.toNearestOrAwayFromZero)
         let nearestTilt = (nearest.vertical * nearest.vertical + nearest.horizontal * nearest.horizontal).squareRoot()
-        return nearestTilt > cameraRawPerspectiveLimit ? angles(.towardZero) : nearest
+        return nearestTilt > cameraRawPerspectiveLimit ? snapped(.towardZero) : nearest
     }
 }

@@ -55,7 +55,8 @@ extension CropEdit {
     ///
     /// `combinesAxes` is for a RAW or DNG, whose correction Lightroom reads back: the order is
     /// ``PerspectiveOrder/combined``, and the angles are limited to ``cameraRawPerspectiveLimit`` and
-    /// moved to the nearest ones Lightroom's whole-number values hold.
+    /// moved to the nearest ones Lightroom's whole-number values hold. When only one angle differs from
+    /// this crop's, that one stops at the limit and the other keeps its value.
     public func perspective(
         toShownVertical shownVertical: Double,
         horizontal shownHorizontal: Double,
@@ -73,7 +74,13 @@ extension CropEdit {
 
         if combinesAxes {
             // A quarter turn only swaps and signs the two values, so snapping here is snapping in the stored frame.
-            let snapped = Self.cameraRawAngles(vertical: angles.vertical, horizontal: angles.horizontal, imageWidth: imageWidth, imageHeight: imageHeight)
+            let verticalHeld = abs(angles.vertical - vertical) < 1e-9
+            let horizontalHeld = abs(angles.horizontal - horizontal) < 1e-9
+            let holding: PerspectiveAxis? = verticalHeld == horizontalHeld ? nil : verticalHeld ? .vertical : .horizontal
+            let snapped = Self.cameraRawAngles(
+                vertical: angles.vertical, horizontal: angles.horizontal, holding: holding,
+                base: (vertical, horizontal), imageWidth: imageWidth, imageHeight: imageHeight
+            )
             corrected.vertical = snapped.vertical
             corrected.horizontal = snapped.horizontal
             corrected.perspectiveOrder = .combined

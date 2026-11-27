@@ -259,6 +259,62 @@ struct CameraRawPerspectiveTests {
         #expect(abs(raw.horizontal - raw.horizontal.rounded()) < 1e-9)
     }
 
+    /// Lightroom's whole-number values, `crop` carries on a `width × height` picture.
+    static func lightroomValues(_ crop: CropEdit, width: Int = width, height: Int = height) -> (vertical: Double, horizontal: Double) {
+        CameraRawCrop.lightroomPerspective(vertical: crop.vertical, horizontal: crop.horizontal, imageWidth: width, imageHeight: height)
+    }
+
+    static func tilt(lightroomVertical: Double, lightroomHorizontal: Double, width: Int = width, height: Int = height) -> Double {
+        let angles = CameraRawCrop.perspectiveAngles(
+            lightroomVertical: lightroomVertical, lightroomHorizontal: lightroomHorizontal, imageWidth: width, imageHeight: height
+        )
+        return (angles.vertical * angles.vertical + angles.horizontal * angles.horizontal).squareRoot()
+    }
+
+    /// One slider moved past the combined limit stops there; the other keeps its Lightroom value.
+    @Test(arguments: [false, true])
+    func theMovedSliderStopsAtTheLimitAndTheOtherHolds(movesHorizontal: Bool) {
+        let first = CropEdit().perspective(
+            toShownVertical: movesHorizontal ? 17.3 : 0, horizontal: movesHorizontal ? 0 : 17.3, orientation: .up,
+            imageWidth: Self.width, imageHeight: Self.height, combinesAxes: true
+        )
+        let held = Self.lightroomValues(first)
+        let moved = first.perspective(
+            toShownVertical: movesHorizontal ? first.vertical : 17.5, horizontal: movesHorizontal ? 17.5 : first.horizontal,
+            orientation: .up, imageWidth: Self.width, imageHeight: Self.height, combinesAxes: true
+        )
+        let values = Self.lightroomValues(moved)
+        let (heldValue, movedValue) = movesHorizontal ? (values.vertical, values.horizontal) : (values.horizontal, values.vertical)
+
+        #expect(abs(heldValue - (movesHorizontal ? held.vertical : held.horizontal)) < 1e-6)
+        #expect(abs(heldValue - 40) < 1e-6)
+        #expect(abs(movedValue - movedValue.rounded()) < 1e-6)
+        #expect(movedValue.rounded() > 0)
+        #expect(Self.tilt(lightroomVertical: heldValue, lightroomHorizontal: movedValue.rounded()) <= CropEdit.cameraRawPerspectiveLimit + 1e-9)
+        #expect(Self.tilt(lightroomVertical: heldValue, lightroomHorizontal: movedValue.rounded() + 1) > CropEdit.cameraRawPerspectiveLimit)
+    }
+
+    /// The slider's end is the largest single-axis value Lightroom stores within the limit.
+    @Test(arguments: [(4896, 3264), (4000, 3000), (3000, 4000)])
+    func theReachIsTheLargestStorableValue(width: Int, height: Int) {
+        let reach = CropEdit.cameraRawPerspectiveReach(imageWidth: width, imageHeight: height)
+        let value = CameraRawCrop.lightroomPerspective(vertical: reach, horizontal: 0, imageWidth: width, imageHeight: height).vertical
+
+        #expect(abs(value - value.rounded()) < 1e-6)
+        #expect(reach <= CropEdit.cameraRawPerspectiveLimit)
+        #expect(Self.tilt(lightroomVertical: value.rounded() + 1, lightroomHorizontal: 0, width: width, height: height) > CropEdit.cameraRawPerspectiveLimit)
+
+        let end = CropEdit().perspective(
+            toShownVertical: reach, horizontal: 0, orientation: .up, imageWidth: width, imageHeight: height, combinesAxes: true
+        )
+        #expect(abs(end.vertical - reach) < 1e-9)
+    }
+
+    @Test func theReachOnAThreeByTwoFileIsLightroom40() {
+        let reach = CropEdit.cameraRawPerspectiveReach(imageWidth: Self.width, imageHeight: Self.height)
+        #expect(abs(reach - Self.lightroom(40, 0).vertical) < 1e-9)
+    }
+
     @Test func withoutCombinesAxesNothingChanges() {
         let crop = CropEdit().perspective(toShownVertical: 20, horizontal: 20, orientation: .up, imageWidth: Self.width, imageHeight: Self.height)
         #expect(crop.vertical == 20)
