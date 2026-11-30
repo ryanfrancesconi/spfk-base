@@ -13,11 +13,18 @@ public enum BlockingCallAdmission: Sendable {
     /// not wait behind other work, such as a playback feed.
     case ownThread
 
+    /// Takes a slot of the given limiter. For background work that must not take the shared
+    /// slots on-screen work uses.
+    case limiter(BlockingCallLimiter)
+
     /// Runs `body` under this admission while the caller suspends.
     public func admit<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
         switch self {
         case .limited:
             try await BlockingCallLimiter.shared.run(body)
+
+        case let .limiter(limiter):
+            try await limiter.run(body)
 
         case .ownThread:
             try await withCheckedThrowingContinuation { continuation in

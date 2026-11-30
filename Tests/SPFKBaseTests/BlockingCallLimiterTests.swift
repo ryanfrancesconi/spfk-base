@@ -155,4 +155,26 @@ struct BlockingCallLimiterTests {
 
         #expect(occupancy.peak <= width)
     }
+
+    /// A body admitted through a limiter of its own queues on that limiter, not on the shared one.
+    @Test func aLimiterAdmissionWaitsForThatLimitersSlot() async throws {
+        let limiter = BlockingCallLimiter(width: 1)
+        let gate = Gate()
+        let holder = Task { await limiter.run { gate.hold() } }
+
+        while !gate.entered {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+
+        let admitted = Task { try await BlockingCallAdmission.limiter(limiter).admit { gate.markRan() } }
+
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!gate.ran)
+        #expect(await BlockingCallLimiter.shared.run { true })
+
+        gate.release()
+        await holder.value
+        try await admitted.value
+        #expect(gate.ran)
+    }
 }
