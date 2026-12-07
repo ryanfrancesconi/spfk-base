@@ -13,6 +13,15 @@ Foundation and standard library extensions shared by the Spongefork packages.
 - Running a child process (`ProcessRunner`)
 - Catching Objective-C exceptions from Swift (`ExceptionTrap`)
 
+## Concurrency
+
+Swift 6 language mode with strict concurrency checking. A synchronous framework call that blocks
+its thread on other threads' work goes through `BlockingCallAdmission`: `.limited` waits for a slot
+of the process-wide `BlockingCallLimiter`, `.ownThread` gives it a thread of its own, and the caller
+suspends either way. `ProcessRunner` waits on a child process without blocking a thread, and a
+timeout or a cancel of the calling task ends it. `DebouncedTask` is `@MainActor`; each operation
+starts only once the one it cancelled has ended, and sees the cancel only at its own checks.
+
 ## Notes
 
 - `Log.buildConfig` defaults to `.debug`. Set it at launch, or a release build logs debug output.
