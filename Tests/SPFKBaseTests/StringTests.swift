@@ -36,6 +36,20 @@ struct StringTests {
         #expect("helloWorld".spacedTitleCased == "Hello World")
     }
 
+    @Test("spacedTitleCased keeps acronyms whole and splits numbers from words")
+    func spacedTitleCasedAcronymsAndDigits() {
+        #expect("ISOSpeedRatings".spacedTitleCased == "ISO Speed Ratings")
+        #expect("DNGVersion".spacedTitleCased == "DNG Version")
+        #expect("baseURL".spacedTitleCased == "Base URL")
+        #expect("jobID".spacedTitleCased == "Job ID")
+        #expect("FocalLenIn35mmFilm".spacedTitleCased == "Focal Len In 35mm Film")
+        #expect("trackNumber2".spacedTitleCased == "Track Number 2")
+        #expect("r128TrackGain".spacedTitleCased == "R128 Track Gain")
+        #expect("ColorMatrix1".spacedTitleCased == "Color Matrix 1")
+        #expect("PixelXDimension".spacedTitleCased == "Pixel X Dimension")
+        #expect("".spacedTitleCased == "")
+    }
+
     @Test("snakeCaseWords splits identifiers into component words")
     func snakeCaseWords() {
         #expect("toaster_oven".snakeCaseWords == ["toaster", "oven"])

@@ -69,16 +69,41 @@ extension String {
 // MARK: - Character Filters
 
 extension String {
-    /// theCamel = The Camel
+    /// Splits a camelCase or PascalCase identifier into capitalized words, keeping acronyms whole.
+    ///
+    /// `theCamel` → `The Camel`, `ISOSpeedRatings` → `ISO Speed Ratings`, `baseURL` → `Base URL`,
+    /// `FocalLenIn35mmFilm` → `Focal Len In 35mm Film`. A digit run splits from a word of two or
+    /// more letters only, so `r128` stays `R128`.
     public var spacedTitleCased: String {
-        replacingOccurrences(
-            of: "([A-Z])",
-            with: " $1",
-            options: .regularExpression,
-            range: range(of: self)
-        )
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-        .capitalized // If input is in camelCase
+        let characters = Array(self)
+        var words: [String] = []
+        var word = ""
+
+        for (index, character) in characters.enumerated() {
+            if character.isWhitespace || character == "_" {
+                if !word.isEmpty { words.append(word) }
+                word = ""
+                continue
+            }
+
+            if let previous = word.last {
+                let next = index + 1 < characters.count ? characters[index + 1] : nil
+                let startsWord = character.isUppercase && (previous.isLowercase || previous.isNumber)
+                let endsAcronym = character.isUppercase && previous.isUppercase && next?.isLowercase == true
+                let startsNumber = character.isNumber && previous.isLetter && word.count > 1
+
+                if startsWord || endsAcronym || startsNumber {
+                    words.append(word)
+                    word = ""
+                }
+            }
+
+            word.append(character)
+        }
+
+        if !word.isEmpty { words.append(word) }
+
+        return words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
     }
 
     /// Splits a `snake_case` identifier into its component words.
