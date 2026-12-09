@@ -10,9 +10,11 @@ struct BlockingCallLimiterTests {
     private final class Occupancy: @unchecked Sendable {
         private let lock = NSLock()
         private var current = 0
-        private(set) var peak = 0
+        private var _peak = 0
 
-        func enter() { lock.withLock { current += 1; peak = max(peak, current) } }
+        var peak: Int { lock.withLock { _peak } }
+
+        func enter() { lock.withLock { current += 1; _peak = max(_peak, current) } }
         func leave() { lock.withLock { current -= 1 } }
     }
 
