@@ -49,6 +49,7 @@ extension NotificationCenter {
     }
 }
 
+/// `@unchecked Sendable` as a single-owner handoff: each wrapped notification goes to exactly one consumer.
 public struct SendableNotification: @unchecked Sendable {
     public let notification: Notification?
 
