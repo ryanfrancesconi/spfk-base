@@ -12,9 +12,14 @@ import Foundation
 public actor BlockingCallLimiter {
     public static let shared = BlockingCallLimiter(width: max(1, ProcessInfo.processInfo.activeProcessorCount - 2))
 
+    private struct Waiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Bool, Never>
+    }
+
     public nonisolated let width: Int
     private var running = 0
-    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var waiters: [Waiter] = []
 
     public init(width: Int) {
         self.width = max(1, width)
@@ -22,9 +27,22 @@ public actor BlockingCallLimiter {
 
     /// Runs `body` on the caller's isolation once a slot is free. `body` is synchronous, so it cannot wait
     /// on a second slot while holding one. Never call it from the main actor: `body` would block it.
+    ///
+    /// Waiting ignores cancellation, so `body` runs once a slot frees. ``BlockingCallAdmission/admit(_:)``
+    /// skips the body of a call cancelled while it waits.
     public nonisolated(nonsending) func run<T>(_ body: () throws -> T) async rethrows -> T {
-        await acquire()
+        _ = await acquire(cancellable: false)
+        return try await runHolding(body)
+    }
 
+    /// ``run(_:)``, except that a task cancelled before it has a slot throws `CancellationError` without
+    /// running `body`.
+    nonisolated(nonsending) func runUnlessCancelled<T>(_ body: () throws -> T) async throws -> T {
+        guard await acquire(cancellable: true) else { throw CancellationError() }
+        return try await runHolding(body)
+    }
+
+    private nonisolated(nonsending) func runHolding<T>(_ body: () throws -> T) async rethrows -> T {
         do {
             let result = try body()
             await release()
@@ -35,13 +53,34 @@ public actor BlockingCallLimiter {
         }
     }
 
-    private func acquire() async {
+    /// False when `cancellable` and the task was cancelled before a slot was taken.
+    private func acquire(cancellable: Bool) async -> Bool {
+        if cancellable, Task.isCancelled { return false }
+
         guard running >= width else {
             running += 1
-            return
+            return true
         }
 
-        await withCheckedContinuation { waiters.append($0) }
+        let id = UUID()
+
+        guard cancellable else {
+            return await withCheckedContinuation { waiters.append(Waiter(id: id, continuation: $0)) }
+        }
+
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard !Task.isCancelled else { return continuation.resume(returning: false) }
+                waiters.append(Waiter(id: id, continuation: continuation))
+            }
+        } onCancel: {
+            Task { await self.cancelWaiter(id) }
+        }
+    }
+
+    private func cancelWaiter(_ id: UUID) {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
+        waiters.remove(at: index).continuation.resume(returning: false)
     }
 
     /// Hands the slot straight to the oldest waiter, so `running` counts it without a gap.
@@ -49,7 +88,7 @@ public actor BlockingCallLimiter {
         if waiters.isEmpty {
             running -= 1
         } else {
-            waiters.removeFirst().resume()
+            waiters.removeFirst().continuation.resume(returning: true)
         }
     }
 }

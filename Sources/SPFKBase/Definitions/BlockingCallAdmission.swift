@@ -17,14 +17,15 @@ public enum BlockingCallAdmission: Sendable {
     /// slots on-screen work uses.
     case limiter(BlockingCallLimiter)
 
-    /// Runs `body` under this admission while the caller suspends.
+    /// Runs `body` under this admission while the caller suspends. A call cancelled while it waits for
+    /// a limiter's slot throws `CancellationError` without running `body`.
     public func admit<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
         switch self {
         case .limited:
-            try await BlockingCallLimiter.shared.run(body)
+            try await BlockingCallLimiter.shared.runUnlessCancelled(body)
 
         case let .limiter(limiter):
-            try await limiter.run(body)
+            try await limiter.runUnlessCancelled(body)
 
         case .ownThread:
             try await withCheckedThrowingContinuation { continuation in
