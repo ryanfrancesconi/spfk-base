@@ -13,8 +13,8 @@ public enum BlockingCallAdmission: Sendable {
     /// not wait behind other work, such as a playback feed.
     case ownThread
 
-    /// Takes a slot of the given limiter. For background work that must not take the shared
-    /// slots on-screen work uses.
+    /// Takes a slot of the given limiter. For background work held to fewer slots than on-screen
+    /// work gets; a limiter built `within: .shared` also counts against the hard bound.
     case limiter(BlockingCallLimiter)
 
     /// Runs `body` under this admission while the caller suspends. A call cancelled while it waits for

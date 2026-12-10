@@ -5,10 +5,12 @@ import Foundation
 /// Admits a bounded number of blocking framework calls at once, process-wide.
 ///
 /// For a synchronous framework call that blocks its thread on work needing a cooperative thread of its
-/// own: with every cooperative thread held in such a call, whichever call each is in, none finishes. On 10
-/// active cores, ten concurrent calls hung with none complete, and nine finished. Every such call shares
-/// `shared`, since a count per call site does not bound the sum. This is the hard bound; a batch's own
-/// width is a throughput setting and may be lower.
+/// own: with every cooperative thread held in such calls, none can finish. Every such call counts against
+/// `shared`, since a count per call site does not bound the sum; a limiter of a caller's own is built
+/// `within: .shared`. This is the hard bound; a batch's own width is a throughput setting and may be lower.
+///
+/// Measured on 10 active cores: RAW thumbnail decodes holding all ten cooperative threads at once still
+/// finished. Develop, Vision and encode calls at that occupancy are unmeasured.
 public actor BlockingCallLimiter {
     public static let shared = BlockingCallLimiter(width: max(1, ProcessInfo.processInfo.activeProcessorCount - 2))
 
@@ -18,11 +20,15 @@ public actor BlockingCallLimiter {
     }
 
     public nonisolated let width: Int
+    private nonisolated let parent: BlockingCallLimiter?
     private var running = 0
     private var waiters: [Waiter] = []
 
-    public init(width: Int) {
+    /// - Parameter parent: a limiter each call also takes a slot of, its own slot first, so the calls
+    ///   count against `parent`'s bound and wait in its queue without holding one of its slots.
+    public init(width: Int, within parent: BlockingCallLimiter? = nil) {
         self.width = max(1, width)
+        self.parent = parent
     }
 
     /// Runs `body` on the caller's isolation once a slot is free. `body` is synchronous, so it cannot wait
@@ -32,6 +38,7 @@ public actor BlockingCallLimiter {
     /// skips the body of a call cancelled while it waits.
     public nonisolated(nonsending) func run<T>(_ body: () throws -> T) async rethrows -> T {
         _ = await acquire(cancellable: false)
+        _ = await parent?.acquire(cancellable: false)
         return try await runHolding(body)
     }
 
@@ -39,18 +46,29 @@ public actor BlockingCallLimiter {
     /// running `body`.
     nonisolated(nonsending) func runUnlessCancelled<T>(_ body: () throws -> T) async throws -> T {
         guard await acquire(cancellable: true) else { throw CancellationError() }
+
+        if let parent, await !parent.acquire(cancellable: true) {
+            await release()
+            throw CancellationError()
+        }
+
         return try await runHolding(body)
     }
 
     private nonisolated(nonsending) func runHolding<T>(_ body: () throws -> T) async rethrows -> T {
         do {
             let result = try body()
-            await release()
+            await releaseWithParent()
             return result
         } catch {
-            await release()
+            await releaseWithParent()
             throw error
         }
+    }
+
+    private nonisolated(nonsending) func releaseWithParent() async {
+        await parent?.release()
+        await release()
     }
 
     /// False when `cancellable` and the task was cancelled before a slot was taken.
