@@ -15,10 +15,13 @@ Foundation and standard library extensions shared by the Spongefork packages.
 
 ## Concurrency
 
-Swift 6 language mode with strict concurrency checking. A synchronous framework call that blocks
-its thread on other threads' work goes through `BlockingCallAdmission`: `.limited` waits for a slot
-of the process-wide `BlockingCallLimiter`, `.ownThread` gives it a thread of its own, and the caller
-suspends either way. `ProcessRunner` waits on a child process without blocking a thread, and a
+Swift 6 language mode with strict concurrency checking. A synchronous framework call that blocks its
+thread on other threads' work goes through `BlockingCallAdmission`: `.limited` waits for a slot of
+the process-wide `BlockingCallLimiter`, `.limiter(_)` for a slot of a limiter of the caller's own,
+for background work that must leave the shared slots to on-screen work, and `.ownThread` gives it a
+thread of its own; the caller suspends either way. Calling a limiter's `run` directly runs the body
+on the caller's isolation, so never from the main actor, and a caller waiting there for a slot is
+not woken by cancellation. `ProcessRunner` waits on a child process without blocking a thread, and a
 timeout or a cancel of the calling task ends it. `DebouncedTask` is `@MainActor`; each operation
 starts only once the one it cancelled has ended, and sees the cancel only at its own checks.
 
