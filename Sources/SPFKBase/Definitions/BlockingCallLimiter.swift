@@ -71,7 +71,7 @@ public actor BlockingCallLimiter {
         await release()
     }
 
-    /// False when `cancellable` and the task was cancelled before a slot was taken.
+    /// False when `cancellable` and the task was cancelled before it resumed holding a slot.
     private func acquire(cancellable: Bool) async -> Bool {
         if cancellable, Task.isCancelled { return false }
 
@@ -86,7 +86,7 @@ public actor BlockingCallLimiter {
             return await withCheckedContinuation { waiters.append(Waiter(id: id, continuation: $0)) }
         }
 
-        return await withTaskCancellationHandler {
+        let handedSlot = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 guard !Task.isCancelled else { return continuation.resume(returning: false) }
                 waiters.append(Waiter(id: id, continuation: continuation))
@@ -94,6 +94,13 @@ public actor BlockingCallLimiter {
         } onCancel: {
             Task { await self.cancelWaiter(id) }
         }
+
+        // A release can hand the slot over before `cancelWaiter` reaches the actor.
+        guard handedSlot, !Task.isCancelled else {
+            if handedSlot { release() }
+            return false
+        }
+        return true
     }
 
     private func cancelWaiter(_ id: UUID) {
