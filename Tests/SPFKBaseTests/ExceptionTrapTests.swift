@@ -68,7 +68,7 @@ class ExceptionTrapTests: TestCaseModel {
 
         Log.signpost(.begin, name: "throwError")
 
-        ExceptionCatcherOperation({ [weak self] in
+        exceptionCatcherOperation({ [weak self] in
             self?.object?.throwObjException()
 
         }, { exception in

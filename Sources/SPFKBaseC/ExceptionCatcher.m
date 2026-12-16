@@ -1,7 +1,7 @@
 
 #import "ExceptionCatcher.h"
 
-void ExceptionCatcherOperation(void (^_Nonnull tryBlock)(void),
+void exceptionCatcherOperation(void (^_Nonnull tryBlock)(void),
                                void (^_Nullable catchBlock)(NSException *_Nonnull)) {
     @try {
         tryBlock();

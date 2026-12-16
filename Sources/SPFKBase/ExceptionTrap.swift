@@ -10,7 +10,7 @@ public enum ExceptionTrap {
         var swiftError: Error?
 
         // objc exception
-        ExceptionCatcherOperation(
+        exceptionCatcherOperation(
             {
                 do {
                     try block()
