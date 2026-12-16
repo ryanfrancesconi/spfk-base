@@ -1,42 +1,55 @@
 // Copyright Ryan Francesconi. All Rights Reserved.
 
 import Foundation
+import os
 import Testing
 
 @testable import SPFKBase
 
 @Suite("BlockingCallLimiter")
 struct BlockingCallLimiterTests {
-    private final class Occupancy: @unchecked Sendable {
-        private let lock = NSLock()
-        private var current = 0
-        private var _peak = 0
+    private final class Occupancy: Sendable {
+        private struct State {
+            var current = 0
+            var peak = 0
+        }
 
-        var peak: Int { lock.withLock { _peak } }
+        private let state = OSAllocatedUnfairLock(initialState: State())
 
-        func enter() { lock.withLock { current += 1; _peak = max(_peak, current) } }
-        func leave() { lock.withLock { current -= 1 } }
+        var peak: Int { state.withLock { $0.peak } }
+
+        func enter() {
+            state.withLock { state in
+                state.current += 1
+                state.peak = max(state.peak, state.current)
+            }
+        }
+
+        func leave() { state.withLock { $0.current -= 1 } }
     }
 
     /// A body that holds its slot until the test lets it go.
-    private final class Gate: @unchecked Sendable {
-        private let lock = NSLock()
-        private var _entered = false
-        private var _released = false
-        private var _ran = false
+    private final class Gate: Sendable {
+        private struct State {
+            var entered = false
+            var released = false
+            var ran = false
+        }
 
-        var entered: Bool { lock.withLock { _entered } }
-        var ran: Bool { lock.withLock { _ran } }
+        private let state = OSAllocatedUnfairLock(initialState: State())
+
+        var entered: Bool { state.withLock { $0.entered } }
+        var ran: Bool { state.withLock { $0.ran } }
 
         func hold() {
-            lock.withLock { _entered = true }
-            while !lock.withLock({ _released }) {
+            state.withLock { $0.entered = true }
+            while !state.withLock({ $0.released }) {
                 Thread.sleep(forTimeInterval: 0.005)
             }
         }
 
-        func release() { lock.withLock { _released = true } }
-        func markRan() { lock.withLock { _ran = true } }
+        func release() { state.withLock { $0.released = true } }
+        func markRan() { state.withLock { $0.ran = true } }
     }
 
     @Test func noMoreThanTheWidthRunAtOnce() async {
