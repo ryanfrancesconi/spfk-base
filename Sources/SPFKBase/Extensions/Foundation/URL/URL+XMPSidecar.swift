@@ -1,14 +1,22 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-base
 
 import Foundation
+import os
 import UniformTypeIdentifiers
 
 /// A file's XMP sidecar: `<basename>.xmp` beside it, the name Adobe's apps read and write.
 extension URL {
     /// Whether this file's metadata belongs in a sidecar: a camera RAW other than DNG, by extension.
     public var usesXMPSidecar: Bool {
-        guard let type = UTType(filenameExtension: pathExtension) else { return false }
-        return type.conforms(to: .rawImage) && !type.conforms(to: Self.dngType)
+        let pathExtension = pathExtension
+        if let known = Self.sidecarExtensions.withLock({ $0[pathExtension] }) { return known }
+
+        let uses = UTType(filenameExtension: pathExtension).map {
+            $0.conforms(to: .rawImage) && !$0.conforms(to: Self.dngType)
+        } ?? false
+
+        Self.sidecarExtensions.withLock { $0[pathExtension] = uses }
+        return uses
     }
 
     /// The sidecar's URL: an existing sibling named `<basename>.xmp` in any case, else that name in
@@ -37,4 +45,7 @@ extension URL {
     }
 
     private static let dngType = UTType("com.adobe.raw-image") ?? .rawImage
+
+    /// ``usesXMPSidecar`` by extension: the type lookup costs microseconds, and a selection asks per file.
+    private static let sidecarExtensions = OSAllocatedUnfairLock(initialState: [String: Bool]())
 }

@@ -15,6 +15,16 @@ final class URLXMPSidecarTests: BinTestCase {
         #expect(!URL(fileURLWithPath: "/x/DSCF3303.\(pathExtension)").usesXMPSidecar)
     }
 
+    /// Answers are remembered per extension, so interleaved asks keep each its own.
+    @Test func interleavedExtensionsKeepTheirOwnAnswers() {
+        let names = ["a.nef", "b.dng", "c.NEF", "d.jpg", "e.nef", "f.DNG", "g"]
+        let expected = [true, false, true, false, true, false, false]
+
+        for _ in 0 ..< 2 {
+            #expect(names.map { URL(fileURLWithPath: "/x/\($0)").usesXMPSidecar } == expected)
+        }
+    }
+
     @Test func absentSidecarIsNamedInLowerCase() {
         let raw = bin.appendingPathComponent("DSCF3303.RAF")
         #expect(raw.xmpSidecarURL == bin.appendingPathComponent("DSCF3303.xmp"))
