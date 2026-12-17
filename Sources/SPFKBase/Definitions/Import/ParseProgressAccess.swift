@@ -22,8 +22,9 @@ public protocol ParseProgressAccess: AnyObject, Sendable {
     /// Called during the folder scan, before any file is parsed.
     func parseProgressScanning(foundCount: Int)
 
-    /// Called once per successfully parsed file.
-    func parseProgressUpdate(filename: String, progress: UnitInterval, cgImage: CGImage?)
+    /// Called as files are parsed. Calls may be coalesced, so a conformer counting files reads
+    /// `completed`, the files this parse has finished, rather than counting calls.
+    func parseProgressUpdate(filename: String, completed: Int, progress: UnitInterval, cgImage: CGImage?)
 
     /// Called when parsing completes or throws, including on cancellation.
     func parseProgressFinish()
