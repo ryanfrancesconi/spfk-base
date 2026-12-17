@@ -6,6 +6,15 @@ import Testing
 
 @testable import SPFKBase
 
+@MainActor
+private func poll(timeout: TimeInterval = 10, until condition: () -> Bool) async throws {
+    let deadline = Date().addingTimeInterval(timeout)
+    while !condition() {
+        try #require(Date() < deadline, "timed out")
+        try await Task.sleep(seconds: 0.005)
+    }
+}
+
 @Suite("DebouncedTask")
 @MainActor
 struct DebouncedTaskTests {
@@ -18,8 +27,7 @@ struct DebouncedTaskTests {
                 executed()
             }
 
-            // Give the task a moment to complete
-            try await Task.sleep(seconds: 0.05)
+            try await poll { !task.isRunning }
         }
     }
 
@@ -38,11 +46,14 @@ struct DebouncedTaskTests {
                 secondExecuted()
             }
 
-            try await Task.sleep(seconds: 0.5)
+            try await poll { !task.isRunning }
         }
 
         #expect(!firstCalled.withLock { $0 })
     }
+
+    /// Long enough for a cancelled operation that was not held back to have run.
+    private let negativeWindow: TimeInterval = 0.2
 
     @Test("cancel prevents execution")
     func cancelPreventsExecution() async throws {
@@ -55,7 +66,7 @@ struct DebouncedTaskTests {
 
             task.cancel()
 
-            try await Task.sleep(seconds: 0.2)
+            try await Task.sleep(seconds: negativeWindow)
         }
     }
 
@@ -82,7 +93,7 @@ struct DebouncedTaskTests {
             // immediate completion
         }
 
-        try await Task.sleep(seconds: 0.05)
+        try await poll { !task.isRunning }
         #expect(!task.isRunning)
     }
 
@@ -97,8 +108,7 @@ struct DebouncedTaskTests {
         }
 
         // Should not crash; error is logged
-        try await Task.sleep(seconds: 0.05)
-        #expect(!task.isRunning)
+        try await poll { !task.isRunning }
     }
 }
 
@@ -144,14 +154,6 @@ private final class EventLog: Sendable {
 struct DebouncedTaskSupersedingTests {
     /// Long enough for an operation that was not held back to have started.
     private let settle: TimeInterval = 0.1
-
-    private func poll(timeout: TimeInterval = 5, until condition: () -> Bool) async throws {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !condition() {
-            try #require(Date() < deadline, "timed out")
-            try await Task.sleep(seconds: 0.005)
-        }
-    }
 
     /// Schedules an operation that logs "A start", blocks on `latch` and logs "A end".
     private func runBlocking(_ task: DebouncedTask, latch: Latch, log: EventLog) async throws {
