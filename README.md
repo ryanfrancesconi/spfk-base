@@ -8,7 +8,7 @@ Foundation and standard library extensions shared by the Spongefork packages.
 ## Features
 
 - Logging (`Log`)
-- Small value types shared by audio, image and video code
+- Small value types shared by audio, image and video code (image and video edit geometry is in [spfk-visual-base](https://github.com/ryanfrancesconi/spfk-visual-base))
 - Running a child process (`ProcessRunner`)
 - Catching Objective-C exceptions from Swift (`ExceptionTrap`)
 
