@@ -3,6 +3,7 @@
 import CoreGraphics
 import Foundation
 import Numerics
+import SPFKBaseTesting
 import SPFKTesting
 import Testing
 

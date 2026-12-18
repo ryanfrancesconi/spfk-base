@@ -1,5 +1,6 @@
 import Foundation
 @testable import SPFKBase
+import SPFKBaseTesting
 import SPFKTesting
 import Testing
 

@@ -12,6 +12,10 @@ let package = Package(
             name: "SPFKBase",
             targets: ["SPFKBase", "SPFKBaseC",]
         ),
+        .library(
+            name: "SPFKBaseTesting",
+            targets: ["SPFKBaseTesting",]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/ryanfrancesconi/spfk-testing", from: "1.1.0"),
@@ -34,6 +38,12 @@ let package = Package(
             ]
         ),
         .target(
+            name: "SPFKBaseTesting",
+            dependencies: [
+                .targetItem(name: "SPFKBase", condition: nil),
+            ]
+        ),
+        .target(
             name: "SPFKBaseC",
             dependencies: [],
             publicHeadersPath: "include"
@@ -43,6 +53,7 @@ let package = Package(
             dependencies: [
                 .targetItem(name: "SPFKBase", condition: nil),
                 .targetItem(name: "SPFKBaseC", condition: nil),
+                .targetItem(name: "SPFKBaseTesting", condition: nil),
                 .product(name: "SPFKTesting", package: "spfk-testing"),
             ]
         ),

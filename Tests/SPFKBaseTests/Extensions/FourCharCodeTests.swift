@@ -1,5 +1,6 @@
 import Foundation
 @testable import SPFKBase
+import SPFKBaseTesting
 import Testing
 
 class FourCharCodeTests: TestCaseModel {

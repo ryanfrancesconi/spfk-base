@@ -1,6 +1,7 @@
 import Foundation
 import SPFKBase
 import SPFKBaseC
+import SPFKBaseTesting
 import Testing
 
 final class CollectionTests: TestCaseModel {

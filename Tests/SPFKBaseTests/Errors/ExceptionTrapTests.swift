@@ -2,6 +2,7 @@ import AVFoundation
 import Foundation
 import SPFKBase
 import SPFKBaseC
+import SPFKBaseTesting
 import Testing
 
 class ExceptionTrapTests: TestCaseModel {

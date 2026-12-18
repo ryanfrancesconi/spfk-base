@@ -12,6 +12,8 @@ Foundation and standard library extensions shared by the Spongefork packages.
 - Running a child process (`ProcessRunner`)
 - Catching Objective-C exceptions from Swift (`ExceptionTrap`)
 
+A second library, `SPFKBaseTesting`, holds the base classes for test suites (`TestCaseModel`, `BinTestCase`); link it from test targets only.
+
 ## Concurrency
 
 Swift 6 language mode with strict concurrency checking. A synchronous framework call that blocks its

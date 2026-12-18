@@ -1,12 +1,10 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-base
 
 import Foundation
+import SPFKBase
 
 /// Test case base class for Swift Testing where temp media files are needed.
 /// All functionality is in `TestCaseModel`.
-///
-/// Lives in SPFKBase (rather than SPFKTesting) because `TestCaseModel` depends on
-/// SPFKBase utilities. See `TestCaseModel` for details.
 open class BinTestCase: TestCaseModel {
     /// Temp files will be written here. Each instance gets a unique UUID subdirectory so
     /// parallel tests in the same suite don't race on deinit cleanup.
