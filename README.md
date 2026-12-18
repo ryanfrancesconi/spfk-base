@@ -9,7 +9,6 @@ Foundation and standard library extensions shared by the Spongefork packages.
 
 - Logging (`Log`)
 - Small value types shared by audio, image and video code
-- Cooperative stopping (`ParseStopSignal`) and progress reporting for parse passes
 - Running a child process (`ProcessRunner`)
 - Catching Objective-C exceptions from Swift (`ExceptionTrap`)
 
@@ -24,14 +23,11 @@ thread of its own; the caller suspends either way, and one cancelled while it wa
 throws without running the body. Calling a limiter's `run` directly runs the body
 on the caller's isolation, so never from the main actor, and a caller waiting there for a slot is
 not woken by cancellation. `ProcessRunner` waits on a child process without blocking a thread, and a
-timeout or a cancel of the calling task ends it. `DebouncedTask` is `@MainActor`; each operation
-starts only once the one it cancelled has ended, and sees the cancel only at its own checks.
+timeout or a cancel of the calling task ends it.
 
 ## Notes
 
 - `Log.buildConfig` defaults to `.debug`. Set it at launch, or a release build logs debug output.
-- Stop a parse pass with `ParseStopSignal` rather than cancelling its task. Cancelling during an
-  `AVAsset` load leaks the continuation behind it.
 
 ## About
 
