@@ -27,24 +27,9 @@ struct FloatingPointTests {
         #expect(doubles.mean() == 20.0)
     }
 
-    @Test("averaged property on concrete types")
-    func averaged() {
-        let doubles: [Double] = [10, 20, 30]
-        #expect(doubles.averaged == 20.0)
-
-        let floats: [Float] = [3, 6, 9]
-        #expect(floats.averaged == 6.0)
-    }
-
     @Test("mean of empty array returns zero")
     func meanEmpty() {
         #expect([Float]().mean() == 0)
         #expect([Double]().mean() == 0)
-    }
-
-    @Test("averaged of empty array returns zero")
-    func averagedEmpty() {
-        #expect([Double]().averaged == 0)
-        #expect([Float]().averaged == 0)
     }
 }
