@@ -1,6 +1,5 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-base
 
-import AudioToolbox
 import Foundation
 
 /// Indicating either forward or backwards movement generally used
@@ -10,7 +9,6 @@ public enum MovementDirection: Int {
     case backward = -1
 
     public var intValue: Int { rawValue }
-    public var auValue: AUValue { AUValue(rawValue) }
     public var doubleValue: Double { Double(rawValue) }
     public var cgFloat: CGFloat { CGFloat(rawValue) }
     public var boolValue: Bool { self == .forward }

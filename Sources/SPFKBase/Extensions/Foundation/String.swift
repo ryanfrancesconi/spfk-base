@@ -1,6 +1,5 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-base
 
-import AudioToolbox
 import Foundation
 import SwiftExtensions
 
@@ -184,11 +183,6 @@ extension StringProtocol {
 }
 
 extension StringProtocol {
-    /// Convenience conversion
-    public var auValue: AUValue? {
-        AUValue(self)
-    }
-
     // useful for xml parsing
     public var boolValue: Bool {
         lowercased() == "true" || self == "1"
