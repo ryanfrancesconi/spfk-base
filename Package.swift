@@ -22,7 +22,6 @@ let package = Package(
         .package(url: "https://github.com/orchetect/swift-extensions", from: "2.0.0"),
         .package(url: "https://github.com/apple/swift-numerics", from: "1.1.1"),
         .package(url: "https://github.com/apple/swift-async-algorithms", from: "1.1.5"),
-        .package(url: "https://github.com/swiftlang/swift-subprocess", from: "1.0.2"),
     ],
     targets: [
         .target(
@@ -31,7 +30,6 @@ let package = Package(
                 .targetItem(name: "SPFKBaseC", condition: nil),
                 .product(name: "SwiftExtensions", package: "swift-extensions"),
                 .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
-                .product(name: "Subprocess", package: "swift-subprocess", condition: .when(platforms: [.macOS])),
             ]
         ),
         .target(

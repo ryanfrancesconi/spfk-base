@@ -9,7 +9,6 @@ Foundation and standard library extensions shared by the Spongefork packages.
 
 - Logging (`Log`)
 - Small value types shared by audio, image and video code (image and video edit geometry is in [spfk-visual-base](https://github.com/ryanfrancesconi/spfk-visual-base))
-- Running a child process (`ProcessRunner`)
 - Catching Objective-C exceptions from Swift (`ExceptionTrap`)
 
 A second library, `SPFKBaseTesting`, holds the base classes for test suites (`TestCaseModel`, `BinTestCase`); link it from test targets only.
@@ -24,8 +23,7 @@ it takes a slot of each, so the process-wide bound holds), and `.ownThread` give
 thread of its own; the caller suspends either way, and one cancelled while it waits for a slot
 throws without running the body. Calling a limiter's `run` directly runs the body
 on the caller's isolation, so never from the main actor, and a caller waiting there for a slot is
-not woken by cancellation. `ProcessRunner` waits on a child process without blocking a thread, and a
-timeout or a cancel of the calling task ends it.
+not woken by cancellation.
 
 ## Notes
 
