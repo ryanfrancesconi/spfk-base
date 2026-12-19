@@ -52,35 +52,6 @@ struct BlockingCallLimiterTests {
         func markRan() { state.withLock { $0.ran = true } }
     }
 
-    /// Lets callers through once `count` have arrived, or reports false at the deadline.
-    private final class Barrier: Sendable {
-        private let arrived = OSAllocatedUnfairLock(initialState: 0)
-        private let count: Int
-
-        init(count: Int) { self.count = count }
-
-        func arriveAndWait(timeout: TimeInterval) -> Bool {
-            arrived.withLock { $0 += 1 }
-            return BlockingCallLimiterTests.poll(timeout: timeout) { self.arrived.withLock { $0 >= self.count } }
-        }
-    }
-
-    private final class Flag: Sendable {
-        private let state = OSAllocatedUnfairLock(initialState: false)
-        var isSet: Bool { state.withLock { $0 } }
-        func set() { state.withLock { $0 = true } }
-    }
-
-    /// Blocks its thread until `condition` holds; false at the deadline.
-    fileprivate static func poll(timeout: TimeInterval, until condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            Thread.sleep(forTimeInterval: 0.005)
-        }
-        return true
-    }
-
     @Test func noMoreThanTheWidthRunAtOnce() async {
         let limiter = BlockingCallLimiter(width: 2)
         let occupancy = Occupancy()
@@ -144,21 +115,8 @@ struct BlockingCallLimiterTests {
     @Test func admittedBodiesHoldingEverySlotLeaveThePoolFree() async throws {
         let width = BlockingCallLimiter.shared.width
         let limiter = BlockingCallLimiter(width: width)
-        let outsiders = max(0, ProcessInfo.processInfo.activeProcessorCount - width)
-        let gate = Gate()
-        let outsidersEntered = OSAllocatedUnfairLock(initialState: 0)
-        defer { gate.release() }
-
-        for _ in 0 ..< outsiders {
-            Task.detached {
-                outsidersEntered.withLock { $0 += 1 }
-                gate.hold()
-            }
-        }
-
-        while outsidersEntered.withLock({ $0 }) < outsiders {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        let blockers = try await PoolBlockers(count: max(0, ProcessInfo.processInfo.activeProcessorCount - width))
+        defer { blockers.release() }
 
         let barrier = Barrier(count: width)
 
@@ -166,10 +124,7 @@ struct BlockingCallLimiterTests {
             for _ in 0 ..< width {
                 group.addTask {
                     await limiter.run {
-                        guard barrier.arriveAndWait(timeout: 5) else { return false }
-                        let ran = Flag()
-                        Task.detached { ran.set() }
-                        return Self.poll(timeout: 5) { ran.isSet }
+                        barrier.arriveAndWait(timeout: 5) && aStartedTaskRuns(timeout: 5)
                     }
                 }
             }

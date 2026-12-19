@@ -38,8 +38,7 @@ public actor BlockingCallLimiter {
     public nonisolated(nonsending) func run<T, E: Error>(
         _ body: @Sendable () throws(E) -> sending T
     ) async throws(E) -> sending T {
-        _ = await acquire(cancellable: false)
-        _ = await parent?.acquire(cancellable: false)
+        await acquireWithParent()
         return try await runHolding(body)
     }
 
@@ -69,7 +68,13 @@ public actor BlockingCallLimiter {
         }
     }
 
-    private nonisolated(nonsending) func releaseWithParent() async {
+    /// Takes a slot of this limiter and then of its parent, ignoring cancellation.
+    nonisolated(nonsending) func acquireWithParent() async {
+        _ = await acquire(cancellable: false)
+        _ = await parent?.acquire(cancellable: false)
+    }
+
+    nonisolated(nonsending) func releaseWithParent() async {
         await parent?.release()
         await release()
     }

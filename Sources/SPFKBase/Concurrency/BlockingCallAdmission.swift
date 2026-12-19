@@ -17,6 +17,15 @@ public enum BlockingCallAdmission: Sendable {
     /// work gets; a limiter built `within: .shared` also counts against the hard bound.
     case limiter(BlockingCallLimiter)
 
+    /// The limiter this admission takes a slot of; nil for `.ownThread`.
+    var limiter: BlockingCallLimiter? {
+        switch self {
+        case .limited: .shared
+        case let .limiter(limiter): limiter
+        case .ownThread: nil
+        }
+    }
+
     /// Runs `body` under this admission while the caller suspends. A call cancelled while it waits for
     /// a limiter's slot throws `CancellationError` without running `body`.
     public func admit<T: Sendable>(_ body: @Sendable () throws -> T) async throws -> T {
