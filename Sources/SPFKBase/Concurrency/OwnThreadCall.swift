@@ -11,11 +11,15 @@ actor OwnThreadCall: OwnThreadActor {
         ownThread = OwnThreadExecutor(name: "SPFKBase blocking call", qualityOfService: QualityOfService(priority))
     }
 
-    static func perform<T, E: Error>(_ body: @Sendable () throws(E) -> sending T) async throws(E) -> sending T {
+    static func perform<T, E: Error>(
+        _ body: @Sendable () throws(E) -> sending T
+    ) async throws(E) -> sending T {
         try await OwnThreadCall(priority: Task.currentPriority).perform(body)
     }
 
-    private func perform<T, E: Error>(_ body: @Sendable () throws(E) -> sending T) throws(E) -> sending T {
+    private func perform<T, E: Error>(
+        _ body: @Sendable () throws(E) -> sending T
+    ) throws(E) -> sending T {
         try body()
     }
 }
