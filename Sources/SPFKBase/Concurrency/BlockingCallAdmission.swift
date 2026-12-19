@@ -19,20 +19,16 @@ public enum BlockingCallAdmission: Sendable {
 
     /// Runs `body` under this admission while the caller suspends. A call cancelled while it waits for
     /// a limiter's slot throws `CancellationError` without running `body`.
-    public func admit<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
+    public func admit<T: Sendable>(_ body: @Sendable () throws -> T) async throws -> T {
         switch self {
         case .limited:
-            try await BlockingCallLimiter.shared.runUnlessCancelled(body)
+            try await BlockingCallLimiter.shared.runUnlessCancelled { try body() }
 
         case let .limiter(limiter):
-            try await limiter.runUnlessCancelled(body)
+            try await limiter.runUnlessCancelled { try body() }
 
         case .ownThread:
-            try await withCheckedThrowingContinuation { continuation in
-                Thread.detachNewThread {
-                    continuation.resume(with: Result(catching: body))
-                }
-            }
+            try await OwnThreadCall.perform { try body() }
         }
     }
 }

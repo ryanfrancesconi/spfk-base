@@ -52,6 +52,35 @@ struct BlockingCallLimiterTests {
         func markRan() { state.withLock { $0.ran = true } }
     }
 
+    /// Lets callers through once `count` have arrived, or reports false at the deadline.
+    private final class Barrier: Sendable {
+        private let arrived = OSAllocatedUnfairLock(initialState: 0)
+        private let count: Int
+
+        init(count: Int) { self.count = count }
+
+        func arriveAndWait(timeout: TimeInterval) -> Bool {
+            arrived.withLock { $0 += 1 }
+            return BlockingCallLimiterTests.poll(timeout: timeout) { self.arrived.withLock { $0 >= self.count } }
+        }
+    }
+
+    private final class Flag: Sendable {
+        private let state = OSAllocatedUnfairLock(initialState: false)
+        var isSet: Bool { state.withLock { $0 } }
+        func set() { state.withLock { $0 = true } }
+    }
+
+    /// Blocks its thread until `condition` holds; false at the deadline.
+    fileprivate static func poll(timeout: TimeInterval, until condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else { return false }
+            Thread.sleep(forTimeInterval: 0.005)
+        }
+        return true
+    }
+
     @Test func noMoreThanTheWidthRunAtOnce() async {
         let limiter = BlockingCallLimiter(width: 2)
         let occupancy = Occupancy()
@@ -108,6 +137,46 @@ struct BlockingCallLimiterTests {
         await #expect(throws: CancellationError.self) { try await queued.value }
         #expect(!gate.ran)
         #expect(await limiter.run { true })
+    }
+
+    /// Bodies holding every slot leave cooperative threads free: each starts a task that still runs
+    /// while the rest of the pool is held by blocking work outside the limiter.
+    @Test func admittedBodiesHoldingEverySlotLeaveThePoolFree() async throws {
+        let width = BlockingCallLimiter.shared.width
+        let limiter = BlockingCallLimiter(width: width)
+        let outsiders = max(0, ProcessInfo.processInfo.activeProcessorCount - width)
+        let gate = Gate()
+        let outsidersEntered = OSAllocatedUnfairLock(initialState: 0)
+        defer { gate.release() }
+
+        for _ in 0 ..< outsiders {
+            Task.detached {
+                outsidersEntered.withLock { $0 += 1 }
+                gate.hold()
+            }
+        }
+
+        while outsidersEntered.withLock({ $0 }) < outsiders {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+
+        let barrier = Barrier(count: width)
+
+        let finished = await withTaskGroup(of: Bool.self) { group in
+            for _ in 0 ..< width {
+                group.addTask {
+                    await limiter.run {
+                        guard barrier.arriveAndWait(timeout: 5) else { return false }
+                        let ran = Flag()
+                        Task.detached { ran.set() }
+                        return Self.poll(timeout: 5) { ran.isSet }
+                    }
+                }
+            }
+            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+
+        #expect(finished == width, "a task started inside an admitted body never ran")
     }
 
     // MARK: - BlockingCallAdmission

@@ -9,8 +9,7 @@ import Foundation
 /// `shared`, since a count per call site does not bound the sum; a limiter of a caller's own is built
 /// `within: .shared`. This is the hard bound; a batch's own width is a throughput setting and may be lower.
 ///
-/// Measured on 10 active cores: RAW thumbnail decodes holding all ten cooperative threads at once still
-/// finished. Develop, Vision and encode calls at that occupancy are unmeasured.
+/// Each body runs on a thread of its own, so a held slot holds no cooperative thread.
 public actor BlockingCallLimiter {
     public static let shared = BlockingCallLimiter(width: max(1, ProcessInfo.processInfo.activeProcessorCount - 2))
 
@@ -31,12 +30,14 @@ public actor BlockingCallLimiter {
         self.parent = parent
     }
 
-    /// Runs `body` on the caller's isolation once a slot is free. `body` is synchronous, so it cannot wait
-    /// on a second slot while holding one. Never call it from the main actor: `body` would block it.
+    /// Runs `body` on a thread of its own once a slot is free, while the caller suspends. `body` runs in
+    /// the calling task, so it sees the task's cancellation, but not on the caller's isolation.
     ///
     /// Waiting ignores cancellation, so `body` runs once a slot frees. ``BlockingCallAdmission/admit(_:)``
     /// skips the body of a call cancelled while it waits.
-    public nonisolated(nonsending) func run<T>(_ body: () throws -> T) async rethrows -> T {
+    public nonisolated(nonsending) func run<T, E: Error>(
+        _ body: @Sendable () throws(E) -> sending T
+    ) async throws(E) -> sending T {
         _ = await acquire(cancellable: false)
         _ = await parent?.acquire(cancellable: false)
         return try await runHolding(body)
@@ -44,7 +45,7 @@ public actor BlockingCallLimiter {
 
     /// ``run(_:)``, except that a task cancelled before it has a slot throws `CancellationError` without
     /// running `body`.
-    nonisolated(nonsending) func runUnlessCancelled<T>(_ body: () throws -> T) async throws -> T {
+    nonisolated(nonsending) func runUnlessCancelled<T>(_ body: @Sendable () throws -> sending T) async throws -> sending T {
         guard await acquire(cancellable: true) else { throw CancellationError() }
 
         if let parent, await !parent.acquire(cancellable: true) {
@@ -55,9 +56,11 @@ public actor BlockingCallLimiter {
         return try await runHolding(body)
     }
 
-    private nonisolated(nonsending) func runHolding<T>(_ body: () throws -> T) async rethrows -> T {
+    private nonisolated(nonsending) func runHolding<T, E: Error>(
+        _ body: @Sendable () throws(E) -> sending T
+    ) async throws(E) -> sending T {
         do {
-            let result = try body()
+            let result = try await OwnThreadCall.perform(body)
             await releaseWithParent()
             return result
         } catch {
