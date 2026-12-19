@@ -21,9 +21,13 @@ the process-wide `BlockingCallLimiter`, `.limiter(_)` for a slot of a limiter of
 for background work held to fewer slots than on-screen work gets (built within the shared limiter,
 it takes a slot of each, so the process-wide bound holds), and `.ownThread` gives it a
 thread of its own; the caller suspends either way, and one cancelled while it waits for a slot
-throws without running the body. Calling a limiter's `run` directly runs the body
-on the caller's isolation, so never from the main actor, and a caller waiting there for a slot is
-not woken by cancellation.
+throws without running the body. Every admitted body runs on a thread of its own, so a held slot
+never holds a cooperative thread. Calling a limiter's `run` directly takes a `@Sendable` body, and a
+caller waiting there for a slot is not woken by cancellation.
+
+An actor owning a non-Sendable framework resource that it calls into with blocking calls conforms to
+`OwnThreadActor`: its isolation is a thread of its own, and `admitted(_:_:)` runs a plain body on it
+under a `BlockingCallAdmission`.
 
 ## Notes
 
