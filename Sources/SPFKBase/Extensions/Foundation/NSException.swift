@@ -2,12 +2,14 @@
 
 import Foundation
 
+private let callStackSymbolsKey = "callStackSymbols"
+
 extension NSException {
     public var error: NSError {
         var info: [String: Any] = userInfo as? [String: Any] ?? .init()
 
         info[NSLocalizedDescriptionKey] = reason
-        info["callStackSymbols"] = callStackSymbols.joined(separator: "\n")
+        info[callStackSymbolsKey] = callStackSymbols.joined(separator: "\n")
 
         // Promote any NSError already in userInfo to NSUnderlyingErrorKey.
         if info[NSUnderlyingErrorKey] == nil {
@@ -41,6 +43,12 @@ extension NSException {
 }
 
 extension Error {
+    /// Whether this is an Objective-C exception that `NSException.error` turned into an error, as
+    /// `ExceptionTrap` throws.
+    public var isObjCException: Bool {
+        (self as NSError).userInfo[callStackSymbolsKey] != nil
+    }
+
     /// The OSStatus embedded in this error's underlying `NSOSStatusErrorDomain` error,
     /// if one was promoted by `NSException.error` from an ObjC exception wrapped by `ExceptionTrap`.
     public var osStatus: OSStatus? {

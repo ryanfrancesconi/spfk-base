@@ -31,6 +31,14 @@ struct NSExceptionTests {
         #expect(callStack != nil)
     }
 
+    @Test("only an exception's error is told apart as one")
+    func isObjCException() {
+        let exception = NSException(name: NSExceptionName("TestException"), reason: "Failed", userInfo: nil)
+
+        #expect(exception.error.isObjCException)
+        #expect(!NSError(domain: "TestException", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed"]).isObjCException)
+    }
+
     @Test("osStatus parsed from AVFoundation-style reason string")
     func osStatusParsedFromReason() {
         // Simulates the exception AVAudioEngine throws when SetFormat fails:
