@@ -2,6 +2,7 @@
 
 import Foundation
 import os
+import SPFKTesting
 import Testing
 
 @testable import SPFKBase
@@ -35,17 +36,6 @@ struct OwnThreadActorTests {
         func release() { released.set() }
     }
 
-    private func waitUntil(_ condition: () -> Bool, _ what: Comment) async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while !condition() {
-            guard ContinuousClock.now < deadline else {
-                Issue.record(what)
-                return
-            }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-    }
-
     @Test func ownersHoldingEverySlotLeaveThePoolFree() async throws {
         let width = BlockingCallLimiter.shared.width
         let admission = BlockingCallAdmission.limiter(BlockingCallLimiter(width: width))
@@ -73,7 +63,7 @@ struct OwnThreadActorTests {
         let gate = Gate()
         let ran = Flag()
         let holder = Task { await limiter.run { gate.hold() } }
-        try await waitUntil({ gate.entered == 1 }, "the holder never took the slot")
+        try await waitUntil("the holder takes the slot") { gate.entered == 1 }
 
         let owner = Owner()
         let call = Task {
@@ -83,7 +73,8 @@ struct OwnThreadActorTests {
             }
         }
 
-        try await Task.sleep(for: .milliseconds(100)) // the window in which it must not run
+        let blockedWindow: Duration = .milliseconds(100)
+        try await Task.sleep(for: blockedWindow)
         #expect(!ran.isSet, "the owner's body ran while its limiter's only slot was held")
 
         gate.release()
@@ -101,7 +92,7 @@ struct OwnThreadActorTests {
         let holders = (0 ..< width).map { _ in
             Task { await BlockingCallLimiter.shared.run { gate.hold() } }
         }
-        try await waitUntil({ gate.entered == width }, "the holders never took every shared slot")
+        try await waitUntil("the holders take every shared slot") { gate.entered == width }
 
         let result = await Owner().call(.ownThread) { true }
         #expect(result.0)
@@ -140,6 +131,6 @@ struct OwnThreadActorTests {
         }
 
         #expect(released == nil, "the owner outlived its last reference")
-        try await waitUntil({ thread.isFinished }, "the owner's thread never exited")
+        try await waitUntil("the owner's thread exits") { thread.isFinished }
     }
 }

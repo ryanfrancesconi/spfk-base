@@ -207,7 +207,8 @@ struct BlockingCallLimiterTests {
 
         let admitted = Task { try await BlockingCallAdmission.limiter(limiter).admit { gate.markRan() } }
 
-        try await Task.sleep(for: .milliseconds(100))
+        let blockedWindow: Duration = .milliseconds(100)
+        try await Task.sleep(for: blockedWindow)
         #expect(!gate.ran)
         #expect(await BlockingCallLimiter.shared.run { true })
 

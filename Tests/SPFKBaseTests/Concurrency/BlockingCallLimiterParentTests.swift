@@ -80,7 +80,8 @@ struct BlockingCallLimiterParentTests {
 
         let queued = Task { await child.run { gate.markRan() } }
 
-        try await Task.sleep(for: .milliseconds(50))
+        let blockedWindow: Duration = .milliseconds(50)
+        try await Task.sleep(for: blockedWindow)
         #expect(!gate.ran, "the child ran while the parent's only slot was held")
 
         gate.release()
