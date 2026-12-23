@@ -1,6 +1,7 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-base
 
 import Foundation
+import os
 
 /// A minimum OS version, as a value.
 ///
@@ -26,7 +27,12 @@ public enum OSVersion: Comparable, Hashable, CaseIterable, Sendable {
     ///
     /// Set it before the UI is built: images derived from a version branch are cached by their
     /// callers, and menus are assembled once, so a later change does not reach what is on screen.
-    nonisolated(unsafe) public static var simulatedUnavailableFrom: OSVersion?
+    public static var simulatedUnavailableFrom: OSVersion? {
+        get { simulatedFloor.withLock { $0 } }
+        set { simulatedFloor.withLock { $0 = newValue } }
+    }
+
+    private static let simulatedFloor = OSAllocatedUnfairLock<OSVersion?>(initialState: nil)
 
     /// Whether the running system is this version or later.
     public var isAvailable: Bool {
