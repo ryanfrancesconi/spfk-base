@@ -64,4 +64,11 @@ struct URLResourceValuesTests {
         #expect(link.isAlias)
         #expect(!target.isAlias)
     }
+
+    #if os(macOS)
+        @Test func lastOpenedIsNilForAMissingFile() {
+            let missing = URL(fileURLWithPath: "/nonexistent_\(UUID().uuidString).txt")
+            #expect(missing.lastOpened == nil)
+        }
+    #endif
 }

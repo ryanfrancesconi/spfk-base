@@ -96,8 +96,9 @@ extension URL {
 
 #if os(macOS)
     extension URL {
+        /// Finder's "Last opened" date, or nil when Spotlight has none or the file does not exist.
         public var lastOpened: Date? {
-            let itemRef = MDItemCreateWithURL(nil, self as CFURL)
+            guard let itemRef = MDItemCreateWithURL(nil, self as CFURL) else { return nil }
             return MDItemCopyAttribute(itemRef, kMDItemLastUsedDate) as? Date
         }
     }
