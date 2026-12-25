@@ -7,9 +7,9 @@ extension URL {
         FileManager.default.fileExists(atPath: path)
     }
 
+    /// Whether this process can read the file. ``FileManager/isInTrash(_:)`` says whether it is in the Trash.
     public var isReadable: Bool {
-        FileManager.default.isReadableFile(atPath: path) &&
-            !FileManager.default.isInTrash(self)
+        FileManager.default.isReadableFile(atPath: path)
     }
 
     public func delete() throws {

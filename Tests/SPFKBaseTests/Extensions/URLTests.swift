@@ -24,6 +24,22 @@ struct URLTests {
         #expect(url.isReadable)
     }
 
+    #if os(macOS)
+        @Test func aFileInTheTrashIsStillReadable() throws {
+            let file = URL(fileURLWithPath: NSTemporaryDirectory())
+                .appendingPathComponent("spfk_readable_test_\(UUID().uuidString).txt")
+            try Data("test".utf8).write(to: file)
+
+            var trashedURL: NSURL?
+            try FileManager.default.trashItem(at: file, resultingItemURL: &trashedURL)
+            let trashed = try #require(trashedURL as URL?)
+            defer { try? trashed.delete() }
+
+            #expect(FileManager.default.isInTrash(trashed))
+            #expect(trashed.isReadable)
+        }
+    #endif
+
     // MARK: - Directory creation and deletion
 
     @Test("createDirectory and delete")
