@@ -28,8 +28,10 @@ extension URL {
         return predicate.evaluate(with: string)
     }
 
+    /// Whether the scheme is `http` or `https`.
     public var isRemote: Bool {
-        scheme?.lowercased().hasPrefix("http") == true
+        guard let scheme = scheme?.lowercased() else { return false }
+        return scheme == "http" || scheme == "https"
     }
 
     public func resolveAlias() -> URL? {

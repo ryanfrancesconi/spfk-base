@@ -48,6 +48,13 @@ struct URLTests {
         #expect(!URL(fileURLWithPath: "/tmp").isRemote)
     }
 
+    @Test func isRemoteTakesTheWholeScheme() throws {
+        #expect(try #require(URL(string: "HTTPS://example.com")).isRemote)
+
+        let other = try #require(URL(string: "httpfoo://example.com"))
+        #expect(!other.isRemote)
+    }
+
     // MARK: - contains(path:)
 
     @Test("contains path checks substring")
