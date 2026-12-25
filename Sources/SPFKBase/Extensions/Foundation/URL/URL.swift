@@ -21,13 +21,6 @@ extension URL {
         try FileManager.default.createDirectory(at: self, withIntermediateDirectories: true)
     }
 
-    public var isValidForNetworkLookup: Bool {
-        let string = absoluteString
-        let regEx = "((?:http|https)://)?(?:www\\.)?[\\w\\d\\-_]+\\.\\w{2,3}(\\.\\w{2})?(/(?<=/)(?:[\\w\\d\\-./_]+)?)?"
-        let predicate = NSPredicate(format: "SELF MATCHES %@", argumentArray: [regEx])
-        return predicate.evaluate(with: string)
-    }
-
     /// Whether the scheme is `http` or `https`.
     public var isRemote: Bool {
         guard let scheme = scheme?.lowercased() else { return false }

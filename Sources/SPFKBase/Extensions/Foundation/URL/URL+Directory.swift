@@ -42,39 +42,4 @@ extension URL {
             $0.lastPathComponent.standardCompare(with: $1.lastPathComponent, ascending: true)
         }
     }
-
-    public var hiddenFiles: [URL]? {
-        guard exists, isDirectoryOrPackage else { return nil }
-
-        let resourceKeys: [URLResourceKey] = [.creationDateKey, .isDirectoryKey]
-
-        guard let files = try? FileManager.default.contentsOfDirectory(
-            at: self,
-            includingPropertiesForKeys: resourceKeys,
-            options: [.skipsSubdirectoryDescendants]
-        ) else {
-            return nil
-        }
-
-        return files.filter {
-            $0.isHidden
-        }
-    }
-
-    public func appendingBackwardsCompatible(queryItems: [URLQueryItem]) -> URL? {
-        if #available(macOS 13.0, iOS 16.0, *) {
-            return self.appending(queryItems: queryItems)
-
-        } else {
-            var urlString = absoluteString
-
-            if urlString.last != "?" {
-                urlString += "?"
-            }
-
-            urlString += queryItems.queryString
-
-            return URL(string: urlString)
-        }
-    }
 }
