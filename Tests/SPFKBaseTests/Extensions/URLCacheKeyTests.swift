@@ -6,11 +6,11 @@ import Testing
 
 @testable import SPFKBase
 
-/// `URL.sha256` is the filename four caches address their entries by, so its output is a storage
+/// `URL.cacheKey` is the filename four caches address their entries by, so its output is a storage
 /// format rather than an implementation detail. These pin the encoding: a change here orphans every
 /// cached bookmark, thumbnail, waveform and video frame on every user's disk.
 @Suite
-struct URLSHA256Tests {
+struct URLCacheKeyTests {
     /// Fixed vectors, computed outside this codebase with
     /// `printf '%s' "<absoluteString>" | shasum -a 256`. A reimplementation that agreed only with
     /// its own round trip would pass every other test here and still have changed the storage key.
@@ -26,14 +26,14 @@ struct URLSHA256Tests {
 
         for (path, expected) in cases {
             let url = URL(fileURLWithPath: path)
-            #expect(url.sha256 == expected, "\(url.absoluteString)")
+            #expect(url.cacheKey == expected, "\(url.absoluteString)")
         }
     }
 
     /// The encoding contract: 64 lowercase hex characters, zero-padded per byte.
     @Test func isSixtyFourLowercaseHexCharacters() {
         let url = URL(fileURLWithPath: "/Users/test/Pictures/IMG_0001.heic")
-        let hash = url.sha256
+        let hash = url.cacheKey
 
         #expect(hash.count == 64)
         #expect(hash.allSatisfy { $0.isHexDigit })
@@ -52,7 +52,7 @@ struct URLSHA256Tests {
 
         for i in 0 ..< 512 {
             let url = URL(fileURLWithPath: "/Volumes/Photos/RF SE/IMG_\(i).heic")
-            #expect(url.sha256 == reference(url))
+            #expect(url.cacheKey == reference(url))
         }
 
         for url in [
@@ -60,14 +60,14 @@ struct URLSHA256Tests {
             URL(fileURLWithPath: "/tmp/a b c.wav"),
             URL(fileURLWithPath: "/tmp/ünïcödé — file.mkv"),
         ] {
-            #expect(url.sha256 == reference(url))
+            #expect(url.cacheKey == reference(url))
         }
     }
 
     @Test func differsWithTheURL() {
         let a = URL(fileURLWithPath: "/tmp/a.wav")
         let b = URL(fileURLWithPath: "/tmp/b.wav")
-        #expect(a.sha256 != b.sha256)
-        #expect(a.sha256 == URL(fileURLWithPath: "/tmp/a.wav").sha256)
+        #expect(a.cacheKey != b.cacheKey)
+        #expect(a.cacheKey == URL(fileURLWithPath: "/tmp/a.wav").cacheKey)
     }
 }
