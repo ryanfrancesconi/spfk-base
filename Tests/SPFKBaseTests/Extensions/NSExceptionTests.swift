@@ -51,7 +51,7 @@ struct NSExceptionTests {
         )
 
         let error = exception.error
-        #expect(error.osStatus == OSStatus(-10868))
+        #expect(error.exceptionOSStatus == OSStatus(-10868))
     }
 
     @Test("osStatus promoted from structured NSError in userInfo")
@@ -64,7 +64,7 @@ struct NSExceptionTests {
         )
 
         let error = exception.error
-        #expect(error.osStatus == OSStatus(-10868))
+        #expect(error.exceptionOSStatus == OSStatus(-10868))
     }
 
     @Test("osStatus is nil when no OSStatus is present")
@@ -75,7 +75,7 @@ struct NSExceptionTests {
             userInfo: nil
         )
 
-        #expect(exception.error.osStatus == nil)
+        #expect(exception.error.exceptionOSStatus == nil)
     }
 
     @Test("osStatus is nil for non-OSStatus underlying error")
@@ -87,6 +87,6 @@ struct NSExceptionTests {
             userInfo: ["Error": underlying]
         )
 
-        #expect(exception.error.osStatus == nil)
+        #expect(exception.error.exceptionOSStatus == nil)
     }
 }

@@ -51,7 +51,7 @@ extension Error {
 
     /// The OSStatus embedded in this error's underlying `NSOSStatusErrorDomain` error,
     /// if one was promoted by `NSException.error` from an ObjC exception wrapped by `ExceptionTrap`.
-    public var osStatus: OSStatus? {
+    public var exceptionOSStatus: OSStatus? {
         guard let underlying = (self as NSError).userInfo[NSUnderlyingErrorKey] as? NSError,
               underlying.domain == NSOSStatusErrorDomain
         else { return nil }
