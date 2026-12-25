@@ -5,7 +5,7 @@ import Foundation
 
 /// aka UInt32, defined in CFBase.h
 extension FourCharCode {
-    public static let rhombus = "\u{fffd}"
+    private static let rhombus = "\u{fffd}"
     public static let unknown = "????"
 
     /// Create a String representation of a FourCC.

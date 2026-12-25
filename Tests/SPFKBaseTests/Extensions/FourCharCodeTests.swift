@@ -10,7 +10,7 @@ class FourCharCodeTests: TestCaseModel {
         #expect(fcc.fourCC == "oink")
         #expect("oink".fourCC == 1869180523)
         
-        let rhombus = "\(FourCharCode.rhombus)\(FourCharCode.rhombus)\(FourCharCode.rhombus)\(FourCharCode.rhombus)"
+        let rhombus = String(repeating: "\u{fffd}", count: 4)
         
         #expect(rhombus.fourCC == 3186606013)
         #expect(FourCharCode(3186606013).fourCC == "????")

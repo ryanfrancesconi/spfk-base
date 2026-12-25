@@ -71,36 +71,6 @@ struct URLTests {
         #expect(!other.isRemote)
     }
 
-    // MARK: - contains(path:)
-
-    @Test("contains path checks substring")
-    func containsPath() {
-        let url = URL(fileURLWithPath: "/Users/test/Documents/file.txt")
-        #expect(url.contains(path: "Documents"))
-        #expect(url.contains(path: "/Users/test/Documents/file.txt"))
-        #expect(!url.contains(path: "Desktop"))
-    }
-
-    // MARK: - fileURLWithPathResolvingHome
-
-    @Test("resolves tilde in path")
-    func resolveTilde() {
-        let url = URL(fileURLWithPathResolvingHome: "~/Documents")
-        #expect(!url.path.contains("~"))
-        #expect(url.path.contains(NSHomeDirectory()))
-    }
-
-    // MARK: - fileOrNetworkURLWithPath
-
-    @Test("detects http vs file paths")
-    func fileOrNetwork() {
-        let httpURL = URL(fileOrNetworkURLWithPath: "https://example.com")
-        #expect(httpURL?.scheme == "https")
-
-        let fileURL = URL(fileOrNetworkURLWithPath: "/tmp/file.txt")
-        #expect(fileURL?.isFileURL == true)
-    }
-
     // MARK: - sortedByFileName
 
     @Test("URLs sort by filename")

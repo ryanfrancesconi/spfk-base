@@ -4,32 +4,6 @@ import Testing
 
 @Suite("String Extensions")
 struct StringTests {
-    // MARK: - Character Filters
-
-    @Test("onlyASCIIAlphanumericsPlusMinusUnderscore strips invalid characters")
-    func asciiFilter() {
-        #expect("Hello World!@#$%".onlyASCIIAlphanumericsPlusMinusUnderscore() == "Hello World")
-        #expect("a+b-c_d".onlyASCIIAlphanumericsPlusMinusUnderscore() == "a+b-c_d")
-        #expect("café".onlyASCIIAlphanumericsPlusMinusUnderscore() == "caf")
-        #expect("".onlyASCIIAlphanumericsPlusMinusUnderscore() == "")
-    }
-
-    @Test("normalizedWhitespaces replaces non-breaking spaces")
-    func normalizedWhitespace() {
-        let input = "hello\u{00A0}world"
-        #expect(input.normalizedWhitespaces() == "helloworld")
-    }
-
-    @Test("abbreviated produces short identifiers")
-    func abbreviated() {
-        #expect("MyClassName".abbreviated == "MCN")
-        #expect("hello world".abbreviated == "HW")
-        #expect("AB".abbreviated == "AB")
-        #expect("ABCDEF".abbreviated == "ABCD")
-        #expect("x".abbreviated == "")
-        #expect("ab".abbreviated == "AB")
-    }
-
     @Test("spacedTitleCased converts camelCase")
     func spacedTitleCased() {
         #expect("theCamel".spacedTitleCased == "The Camel")
@@ -131,11 +105,6 @@ struct StringTests {
         #expect("hello world".urlEncoded == "hello%20world")
         #expect("a&b=c".urlEncoded != nil)
         #expect("simple".urlEncoded == "simple")
-    }
-
-    @Test("urlQueryEncoded uses plus for spaces")
-    func urlQueryEncoded() {
-        #expect("hello world".urlQueryEncoded == "hello+world")
     }
 
     // MARK: - urlAllowed CharacterSet

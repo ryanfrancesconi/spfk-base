@@ -54,12 +54,4 @@ extension Array where Element: Equatable {
 
         insert(element, at: newIndex)
     }
-
-    public mutating func bringToFront(element: Element) throws {
-        try move(element: element, to: 0)
-    }
-
-    public mutating func sendToBack(element: Element) throws {
-        try move(element: element, to: endIndex - 1)
-    }
 }

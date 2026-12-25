@@ -54,31 +54,6 @@ extension URL {
 
         return URL(fileURLWithPath: symPath, relativeTo: self)
     }
-
-    /// Return `true` if this URL contains a subdirectory or child path
-    /// - Parameter childPath: the path to check
-    /// - Returns: `true` or `false`
-    public func contains(path childPath: String) -> Bool {
-        let path = isFileURL ? path : absoluteString
-
-        return path.contains(childPath) || path == childPath
-    }
-
-    public init(fileURLWithPathResolvingHome path: String) {
-        var path = path
-        if path.hasPrefix("~") {
-            path = path.replacingOccurrences(of: "~", with: NSHomeDirectory())
-        }
-        self.init(fileURLWithPath: path)
-    }
-
-    public init?(fileOrNetworkURLWithPath path: String) {
-        if path.lowercased().hasPrefix("http") {
-            self.init(string: path)
-        } else {
-            self.init(fileURLWithPath: path)
-        }
-    }
 }
 
 extension [URL] {

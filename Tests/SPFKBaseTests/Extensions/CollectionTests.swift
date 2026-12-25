@@ -28,20 +28,6 @@ final class CollectionTests: TestCaseModel {
         }
     }
 
-    @Test func bringToFront() async throws {
-        var array = ["0", "1", "2", "3", "4"]
-
-        try array.bringToFront(element: "4")
-        #expect(array.first == "4")
-    }
-
-    @Test func sendToBack() async throws {
-        var array = ["0", "1", "2", "3", "4"]
-
-        try array.sendToBack(element: "0")
-        #expect(array.last == "0")
-    }
-
     // MARK: - elementQuantity
 
     @Test func elementQuantity() {
