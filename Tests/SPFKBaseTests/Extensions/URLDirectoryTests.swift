@@ -61,8 +61,11 @@ struct URLDirectoryTests {
     func queryStringEncoding() {
         let items = [URLQueryItem(name: "q", value: "hello world&more=yes")]
         let result = items.queryString
-        // Spaces and & should be encoded
-        #expect(!result.contains(" "))
-        #expect(result.hasPrefix("q="))
+        #expect(result == "q=hello%20world%26more%3Dyes")
+    }
+
+    @Test func queryStringKeepsEachSeparatorInsideItsItem() {
+        let items = [URLQueryItem(name: "a&b", value: "1=2"), URLQueryItem(name: "sum", value: "1+1")]
+        #expect(items.queryString == "a%26b=1%3D2&sum=1%2B1")
     }
 }
