@@ -11,7 +11,7 @@ Foundation and standard library extensions shared by the Spongefork packages.
 - Small value types shared by audio, image and video code (image and video edit geometry is in [spfk-visual-base](https://github.com/ryanfrancesconi/spfk-visual-base))
 - Catching Objective-C exceptions from Swift (`ExceptionTrap`)
 
-A second library, `SPFKBaseTesting`, holds the base classes for test suites (`TestCaseModel`, `BinTestCase`); link it from test targets only.
+A second library, `SPFKBaseTesting`, holds the base classes for test suites (`TestCaseModel`, `BinTestCase`) and a wait for a notification; link it from test targets only.
 
 ## Concurrency
 

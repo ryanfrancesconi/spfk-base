@@ -46,21 +46,21 @@ struct URLDirectoryTests {
             URLQueryItem(name: "key", value: "value"),
             URLQueryItem(name: "foo", value: "bar"),
         ]
-        let result = URL.queryString(items: items)
+        let result = items.queryString
         #expect(result == "key=value&foo=bar")
     }
 
     @Test("queryString handles nil values")
     func queryStringNilValue() {
         let items = [URLQueryItem(name: "key", value: nil)]
-        let result = URL.queryString(items: items)
+        let result = items.queryString
         #expect(result == "key=")
     }
 
     @Test("queryString percent-encodes special characters")
     func queryStringEncoding() {
         let items = [URLQueryItem(name: "q", value: "hello world&more=yes")]
-        let result = URL.queryString(items: items)
+        let result = items.queryString
         // Spaces and & should be encoded
         #expect(!result.contains(" "))
         #expect(result.hasPrefix("q="))

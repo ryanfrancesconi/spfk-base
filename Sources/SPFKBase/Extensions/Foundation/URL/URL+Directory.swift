@@ -72,17 +72,9 @@ extension URL {
                 urlString += "?"
             }
 
-            urlString += Self.queryString(items: queryItems)
+            urlString += queryItems.queryString
 
             return URL(string: urlString)
         }
-    }
-
-    public static func queryString(items: [URLQueryItem]) -> String {
-        items.compactMap {
-            let name = $0.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? $0.name
-            let value = ($0.value ?? "").addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? $0.value ?? ""
-            return "\(name)=\(value)"
-        }.joined(separator: "&")
     }
 }
